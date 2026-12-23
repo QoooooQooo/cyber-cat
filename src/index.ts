@@ -34,11 +34,16 @@ export interface CatMember {
   affection: number;
   petCount: number;
   feedCount: number;
+  xp: number;
+  level: number;
+  bornAt: number;
+  ageDays: number;
+  growthScale: number;
   personality: string;
   updatedAt: number;
 }
 
-interface StoredCatProfile extends Omit<CatMember, "hostDeviceId" | "entryEdge" | "hasSprite"> {
+interface StoredCatProfile extends Omit<CatMember, "hostDeviceId" | "entryEdge" | "hasSprite" | "ageDays" | "growthScale"> {
   ownerToken?: string;
 }
 
@@ -152,6 +157,22 @@ function derivePersonality(petCount: number, feedCount: number, affection: numbe
   if (petCount >= 6) return "傲娇小甜猫";
   if (affection <= 20) return "高冷社恐猫";
   return "好奇探索型";
+}
+
+const DAY_MS = 86_400_000;
+const ADULT_DAYS = 58;
+
+function calcGrowthMetrics(bornAt: number, now: number): { ageDays: number; stage: number; growthScale: number } {
+  const elapsedMs = Math.max(0, now - bornAt);
+  const ageDays = Math.floor(elapsedMs / DAY_MS) + 1; // Day 1 on hatch, Day 58 = full-grown adult cat!
+  const progress = Math.min(1, elapsedMs / ((ADULT_DAYS - 1) * DAY_MS));
+  // Smooth continuous physical growth: 0.64x tiny kitten on Day 1 -> 1.12x majestic big cat on Day 58+
+  const growthScale = Math.round((0.64 + progress * 0.48) * 1000) / 1000;
+  let stage = 1;
+  if (ageDays >= ADULT_DAYS) stage = 4; // Day 58+: Full-grown adult cat (prismatic stardust)
+  else if (ageDays >= 21) stage = 3;    // Day 21-57: Teen cat (pixel crown)
+  else if (ageDays >= 7) stage = 2;     // Day 7-20: Young kitty (cardboard box)
+  return { ageDays, stage, growthScale };
 }
 
 export class CatRoomDO extends DurableObject<Env> {
@@ -298,6 +319,7 @@ export class CatRoomDO extends DurableObject<Env> {
   }
 
   private ensureDeviceCat(device: DeviceInfo, allDevices: DeviceInfo[], includeSprites = false): CatMember {
+    const now = Date.now();
     let prof = this.room.profiles[device.id];
     if (!prof) {
       const colorIdx = this.pickDistinctColor(device.id, allDevices);
@@ -315,8 +337,11 @@ export class CatRoomDO extends DurableObject<Env> {
         affection: 42,
         petCount: 0,
         feedCount: 0,
+        xp: 0,
+        level: 1,
+        bornAt: now,
         personality: "好奇探索型",
-        updatedAt: Date.now(),
+        updatedAt: now,
       };
       this.room.profiles[device.id] = prof;
       this.persistState();
@@ -324,10 +349,18 @@ export class CatRoomDO extends DurableObject<Env> {
       prof.ownerLabel = device.label;
       if (device.country) prof.country = device.country;
       if (typeof prof.spriteRev !== "number") prof.spriteRev = prof.customSprite ? 1 : 0;
+      if (typeof prof.xp !== "number") {
+        prof.xp = (prof.petCount || 0) * 4 + (prof.feedCount || 0) * 8;
+      }
+      if (typeof prof.bornAt !== "number" || !Number.isFinite(prof.bornAt)) {
+        prof.bornAt = prof.updatedAt || now;
+      }
     }
 
+    const growth = calcGrowthMetrics(prof.bornAt, now);
+    prof.level = growth.stage;
+
     // Apply gentle natural decay
-    const now = Date.now();
     const elapsedMin = Math.min(180, (now - prof.updatedAt) / 60000);
     if (elapsedMin >= 1) {
       prof.hunger = clamp(prof.hunger + elapsedMin * 0.4);
@@ -349,6 +382,9 @@ export class CatRoomDO extends DurableObject<Env> {
     const { ownerToken: _omitToken, customSprite, ...publicProf } = prof;
     const member: CatMember = {
       ...publicProf,
+      level: growth.stage,
+      ageDays: growth.ageDays,
+      growthScale: growth.growthScale,
       hasSprite: Boolean(customSprite),
       spriteRev: prof.spriteRev || 0,
       country: device.country || publicProf.country || "",
@@ -710,6 +746,7 @@ export class CatRoomDO extends DurableObject<Env> {
           if (!prof) continue;
           if (action === "pet") {
             prof.petCount += 1;
+            prof.xp = (prof.xp || 0) + 4;
             if (zone === "belly" && prof.affection < 55) {
               prof.mood = "grumpy";
               prof.affection = clamp(prof.affection - 2);
@@ -720,18 +757,22 @@ export class CatRoomDO extends DurableObject<Env> {
             }
           } else if (action === "feed") {
             prof.feedCount += 1;
+            prof.xp = (prof.xp || 0) + 10;
             prof.hunger = clamp(prof.hunger - 28);
             prof.energy = clamp(prof.energy + 12);
             prof.affection = clamp(prof.affection + 5);
             prof.mood = "happy";
           } else if (action === "play" || action === "wave") {
+            prof.xp = (prof.xp || 0) + 6;
             prof.energy = clamp(prof.energy - 5);
             prof.affection = clamp(prof.affection + 3);
             prof.mood = "playful";
           } else if (action === "nap") {
+            prof.xp = (prof.xp || 0) + 3;
             prof.energy = clamp(prof.energy + 20);
             prof.mood = "sleepy";
           }
+          prof.level = calcGrowthMetrics(prof.bornAt || Date.now(), Date.now()).stage;
           prof.personality = derivePersonality(prof.petCount, prof.feedCount, prof.affection);
           prof.updatedAt = Date.now();
         }
@@ -776,6 +817,8 @@ export class CatRoomDO extends DurableObject<Env> {
         const prof = this.room.profiles[movingCat.ownerDeviceId];
         if (prof) {
           prof.mood = "playful";
+          prof.xp = (prof.xp || 0) + 8;
+          prof.level = calcGrowthMetrics(prof.bornAt || Date.now(), Date.now()).stage;
           prof.energy = clamp(prof.energy - 2);
           prof.updatedAt = Date.now();
           this.persistState();

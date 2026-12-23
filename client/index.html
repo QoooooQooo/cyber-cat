@@ -15,8 +15,24 @@
   <video id="camVideo" playsinline autoplay muted class="hidden-media"></video>
   <canvas id="camCanvas" width="64" height="48" class="hidden-media"></canvas>
 
-  <!-- Invisible double-tap exit zone for Prism Mode -->
+  <!-- Invisible double-tap exit zone + auto-hiding Prism calibration bar -->
   <div id="prismExitZone" data-i18n-title="prismExitTitle" title="双击退出棱镜模式"></div>
+  <div id="prismCalibBar" class="prism-calib hidden">
+    <div class="prism-row">
+      <button class="p-chip" data-mm="25" type="button">25mm</button>
+      <button class="p-chip active" data-mm="30" type="button">30mm</button>
+      <button class="p-chip" data-mm="40" type="button">40mm</button>
+      <button class="p-chip" data-mm="50" type="button">50mm</button>
+    </div>
+    <div class="prism-row">
+      <button id="btnPrismShrink" class="p-chip" type="button">－</button>
+      <span id="prismSizeLabel" class="prism-label">30mm</span>
+      <button id="btnPrismGrow" class="p-chip" type="button">＋</button>
+      <button id="btnPrismUp" class="p-chip" type="button">↑</button>
+      <button id="btnPrismDown" class="p-chip" type="button">↓</button>
+      <button id="btnPrismExit" class="p-chip exit" type="button" data-i18n="prismExitBtn">退出</button>
+    </div>
+  </div>
 
   <!-- Sleek Minimalist Top HUD -->
   <header id="topHud" class="hud top-hud">
@@ -24,6 +40,7 @@
       <div class="identity-row">
         <span id="connDot" class="dot offline"></span>
         <span id="catNameDisplay" class="cat-name">青团</span>
+        <button id="ageBadge" class="lvl-tag" type="button">第1天</button>
         <span id="personalityTag" class="tag">好奇探索型</span>
       </div>
       <button id="btnRoomModal" class="room-chip" type="button">
@@ -87,7 +104,8 @@
 
     <div class="action-dock">
       <button id="btnFeed" class="act-btn" data-i18n="btnFeed">🐟 喂食</button>
-      <button id="btnDrawCat" class="act-btn accent" data-i18n="btnDraw">🎨 画我的猫</button>
+      <button id="btnTheme" class="act-btn" data-i18n="btnTheme">🌌 氛围</button>
+      <button id="btnDrawCat" class="act-btn accent" data-i18n="btnDraw">🎨 画猫</button>
       <button id="btnMenuToggle" class="act-btn" data-i18n="btnMenu">⋯ 菜单</button>
     </div>
   </footer>
@@ -96,10 +114,17 @@
   <div id="drawModal" class="modal hidden">
     <div class="modal-card draw-card">
       <div class="modal-header">
-        <h3 data-i18n="drawTitle">🎨 画我的专属小猫（256×256）</h3>
+        <h3 data-i18n="drawTitle">🎨 分部位画我的小猫（骨骼可动）</h3>
         <button id="btnCloseDraw" class="close-btn">✕</button>
       </div>
-      <p class="modal-desc" data-i18n="drawDesc">参照半透明默认线稿轮廓顺滑涂画，保存后按 1:1 精致比例上场，四肢与尾巴无缝活动。</p>
+      <p class="modal-desc" data-i18n="drawDesc">按「头 / 身 / 腿 / 尾」分别描摹或自由涂画，保存后每个部位独立绑定骨骼，支持摇尾巴、踩奶、挠痒、拉屎、蹦迪全部动作。</p>
+
+      <div id="partTabs" class="part-tabs">
+        <button class="part-tab active" data-part="head" type="button" data-i18n="partHead">🐱 头</button>
+        <button class="part-tab" data-part="body" type="button" data-i18n="partBody">🫧 身</button>
+        <button class="part-tab" data-part="legs" type="button" data-i18n="partLegs">🐾 腿</button>
+        <button class="part-tab" data-part="tail" type="button" data-i18n="partTail">〰️ 尾</button>
+      </div>
 
       <div class="draw-canvas-wrap">
         <canvas id="drawCanvas" width="256" height="256"></canvas>

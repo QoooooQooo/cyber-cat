@@ -8,9 +8,11 @@
 - **Rich Solo Habits & 10 Social Encounters**:
   - **Solo**: Pooping + litter burying + tap-to-scoop cleanup, 3 AM zoomies, butterfly butt-wiggle pounce, kneading biscuits, big yawn, ear scratching, loafing, stretching, grooming, sleeping.
   - **Social (2+ cats on one screen)**: Play-fighting, mutual grooming, sunbathing, nose boop, cuddling, chasing, fish-gift giving, staring contest, synchronized dance, polite butt-sniff greeting.
-- **256×256 Hand-Drawn Custom Cats**: Freehand drawing board with a semi-transparent wireframe trace guide, symmetry mirror, auto-fit alignment, and native-resolution 1:1 miniature rendering synced via delta WebSocket frames.
+- **256×256 4-Part Rigged Hand-Drawn Cats**: Draw **Head / Body / Legs / Tail** on separate layers with focused wireframe trace guides; packs into a lossless 2×2 PNG atlas with 5 independent 2D skeletal joints (wagging tail, swinging legs, scratching, kneading, dancing, tumbling) synced via delta WebSocket frames.
+- **58-Day Real-Time Lifespan & Physical Growth**: Tracks days alive (`Day 1 → Day 58+`) in SQLite. Your kitten physically grows every day from a `0.64×` tiny baby kitten to a `1.12×` full-grown adult cat, its meow pitch matures from squeaky kitten to mellow adult, and milestones unlock in-tank props (Day 7 📦 Neon Cardboard Box, Day 21 👑 Floating Pixel Crown, Day 58 🌈 Prismatic Stardust Aura).
+- **Hardware OLED Neon Bloom & 5 Vivid Themes**: High-saturation jewel neon palette + additive `64×64` bloom pass on pure `#000000` OLED black across 5 switchable scenes (**Neon Meadow**, **Cyber Rain**, **Sakura Glow**, **Starry Fireflies**, **Cozy Hearth**).
 - **Pixelated IP Country Flags**: Automatically renders a crisp `9×6` RGB565 country flag above each cat using Cloudflare's `request.cf.country` 2-letter ISO code (raw IPs are never stored or broadcast).
-- **50mm Hologram Prism Mode**: Pure `#000000` OLED canvas with auto horizontal mirroring and hidden HUD (double-tap top-left or press `Esc` to exit).
+- **30mm / 50mm Hologram Prism Mode**: Pure `#000000` OLED canvas with auto horizontal mirroring, default 30mm physical calibration (`25 / 30 / 40 / 50mm` presets + 1mm `-/+` & `↑/↓` nudge), and an alignment frame that auto-fades to pure black after 4.5s.
 - **Sensors & Accessibility**:
   - **Tilt Gravity**: Tip or lay your phone sideways and cats tumble & bounce toward the lower wall (iOS 13+ permission-safe + orientation-compensated).
   - **100% Local Air Gestures**: Low-light adaptive front-camera motion detection (never uploaded) to pet or summon while a prism sits on the screen.

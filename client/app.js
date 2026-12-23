@@ -8,6 +8,7 @@
     zh: {
       pageTitle: "赛博小猫 · Cyber Cat",
       prismExitTitle: "双击退出棱镜模式",
+      prismExitBtn: "退出",
       qrLink: "扫码联机",
       awayTitleDefault: "小猫跑去串门啦",
       awayTitleTo: "{cat} 跑去 {host} 串门啦",
@@ -23,10 +24,30 @@
       menuSound: "🔊 音效",
       langToggle: "🌐 中文",
       btnFeed: "🐟 喂食",
-      btnDraw: "🎨 画我的猫",
+      btnTheme: "🌌 氛围",
+      btnDraw: "🎨 画猫",
       btnMenu: "⋯ 菜单",
-      drawTitle: "🎨 画我的专属小猫（256×256）",
-      drawDesc: "参照半透明默认线稿轮廓顺滑涂画，保存后按 1:1 精致比例上场，四肢与尾巴无缝活动。",
+      themeMeadow: "🌿 霓虹草甸",
+      themeRain: "🌧️ 赛博雨夜",
+      themeSakura: "🌸 荧光樱林",
+      themeStarry: "✨ 星空萤火",
+      themeHearth: "🔥 暖炉小窝",
+      ageBadge: "第{d}天",
+      stage1: "奶猫期",
+      stage2: "幼猫期",
+      stage3: "少年猫",
+      stage4: "成年大猫",
+      ageDetailGrowing: "🐾 已存活 {d} 天 · {stage}（体型 {pct}% · 距58天长成大猫还剩 {left} 天）",
+      ageDetailAdult: "👑 已存活 {d} 天 · 已成长为完全体大猫！",
+      levelUp2: "🎉 第 7 天幼猫期！身体长大了，解锁「📦 霓虹纸箱」",
+      levelUp3: "🎉 第 21 天少年猫！解锁头顶「👑 悬浮像素皇冠」",
+      levelUp4: "🎉 第 58 天成年大猫！完全长大，解锁「🌈 流光星尘尾迹」",
+      drawTitle: "🎨 分部位画我的小猫（骨骼可动）",
+      drawDesc: "按「头 / 身 / 腿 / 尾」分别描摹或涂画，每个部位独立绑定骨骼，支持摇尾巴、踩奶、挠痒、拉屎、蹦迪全部动作。",
+      partHead: "🐱 头",
+      partBody: "🫧 身",
+      partLegs: "🐾 腿",
+      partTail: "〰️ 尾",
       toolBrush: "🖌️ {size}px",
       toolEraser: "🧽 橡皮",
       toolMirror: "🪞 对称",
@@ -89,7 +110,7 @@
       gyroUnsupported: "当前设备不支持陀螺仪重力感应（请用手机体验）",
       laserOn: "🔴 逗猫激光已开启：移动手指/鼠标逗猫！",
       laserOff: "已收起激光笔",
-      prismOn: "🔮 已进入纯黑棱镜投影（双击左上角或按 Esc 退出）",
+      prismOn: "🔮 棱镜模式已开启（默认 30mm，4 秒后自动隐入纯黑；轻点空白处可调尺寸）",
       airStatus: "👋 隔空感应",
       airOn: "👋 隔空手势已开启：轻挥抚摸，大幅挥手召唤",
       airOff: "已关闭隔空手势",
@@ -135,6 +156,7 @@
     en: {
       pageTitle: "Cyber Cat · Cross-Screen Hologram Pet",
       prismExitTitle: "Double-tap to exit Prism Mode",
+      prismExitBtn: "Exit",
       qrLink: "QR / Sync",
       awayTitleDefault: "Your cat went visiting",
       awayTitleTo: "{cat} went to visit {host}",
@@ -150,10 +172,30 @@
       menuSound: "🔊 Sound",
       langToggle: "🌐 EN",
       btnFeed: "🐟 Feed",
-      btnDraw: "🎨 Draw Cat",
+      btnTheme: "🌌 Scene",
+      btnDraw: "🎨 Draw",
       btnMenu: "⋯ Menu",
-      drawTitle: "🎨 Draw Your Cat (256×256)",
-      drawDesc: "Trace over the faint wireframe guide; saves at native resolution with 1:1 miniature scale and smooth limb motion.",
+      themeMeadow: "🌿 Neon Meadow",
+      themeRain: "🌧️ Cyber Rain",
+      themeSakura: "🌸 Sakura Glow",
+      themeStarry: "✨ Starry Fireflies",
+      themeHearth: "🔥 Cozy Hearth",
+      ageBadge: "Day {d}",
+      stage1: "Tiny Kitten",
+      stage2: "Young Kitty",
+      stage3: "Teen Cat",
+      stage4: "Full-Grown Cat",
+      ageDetailGrowing: "🐾 Day {d} · {stage} (Size {pct}% · {left}d until full-grown at Day 58)",
+      ageDetailAdult: "👑 Day {d} · Full-grown Cyber Cat!",
+      levelUp2: "🎉 Day 7 Young Kitty! Growing bigger + unlocked 📦 Cardboard Box",
+      levelUp3: "🎉 Day 21 Teen Cat! Unlocked 👑 Floating Pixel Crown",
+      levelUp4: "🎉 Day 58 Full-Grown Big Cat! Unlocked 🌈 Prismatic Stardust Aura",
+      drawTitle: "🎨 Draw Rigged Cat (4 Parts)",
+      drawDesc: "Draw Head, Body, Legs & Tail on separate tabs — each part rigs to its own 2D bone for wagging tail, kneading, scratching, pooping & dancing!",
+      partHead: "🐱 Head",
+      partBody: "🫧 Body",
+      partLegs: "🐾 Legs",
+      partTail: "〰️ Tail",
       toolBrush: "🖌️ {size}px",
       toolEraser: "🧽 Eraser",
       toolMirror: "🪞 Mirror",
@@ -216,7 +258,7 @@
       gyroUnsupported: "Motion sensors unavailable on this device (try on mobile)",
       laserOn: "🔴 Laser on: move finger/cursor to play!",
       laserOff: "Laser off",
-      prismOn: "🔮 Prism Mode on (double-tap top-left or press Esc to exit)",
+      prismOn: "🔮 Prism Mode on (30mm default — fades to pure black in 4s; tap to adjust)",
       airStatus: "👋 Air Sense",
       airOn: "👋 Air Gesture on: hover gently to pet, wave to summon",
       airOff: "Air Gesture off",
@@ -262,6 +304,7 @@
     ja: {
       pageTitle: "サイバーねこ · Cyber Cat",
       prismExitTitle: "ダブルタップでプリズムモード終了",
+      prismExitBtn: "終了",
       qrLink: "QR / 連携",
       awayTitleDefault: "ねこはお出かけ中",
       awayTitleTo: "{cat} は {host} に遊びに行ったよ",
@@ -277,10 +320,30 @@
       menuSound: "🔊 サウンド",
       langToggle: "🌐 日本語",
       btnFeed: "🐟 ごはん",
-      btnDraw: "🎨 ねこを描く",
+      btnTheme: "🌌 背景",
+      btnDraw: "🎨 描く",
       btnMenu: "⋯ メニュー",
-      drawTitle: "🎨 マイねこを描く（256×256）",
-      drawDesc: "半透明の線画ガイドをなぞって自由に描けます。保存すると1:1サイズで滑らかに動きます。",
+      themeMeadow: "🌿 ネオン草原",
+      themeRain: "🌧️ サイバー雨夜",
+      themeSakura: "🌸 蛍光さくら",
+      themeStarry: "✨ 星空ホタル",
+      themeHearth: "🔥 暖炉キャンプ",
+      ageBadge: "{d}日目",
+      stage1: "赤ちゃん猫",
+      stage2: "子ねこ",
+      stage3: "わかねこ",
+      stage4: "おとな猫",
+      ageDetailGrowing: "🐾 生後{d}日目・{stage}（体格 {pct}%・58日目の成猫まであと{left}日）",
+      ageDetailAdult: "👑 生後{d}日目・立派なおとな猫に成長！",
+      levelUp2: "🎉 7日目・子ねこに成長！「📦 ネオン段ボール」解放",
+      levelUp3: "🎉 21日目・わかねこに成長！「👑 浮遊ピクセル王冠」解放",
+      levelUp4: "🎉 58日目・完全なおとな猫に成長！「🌈 虹色オーラ」解放",
+      drawTitle: "🎨 部位別マイねこ画板（骨格可動）",
+      drawDesc: "「頭・体・脚・尾」をタブ別に描くと各部位が独立ボーンで動き、しっぽ振り・ふみふみ・ダンスまで全部動きます。",
+      partHead: "🐱 頭",
+      partBody: "🫧 体",
+      partLegs: "🐾 脚",
+      partTail: "〰️ 尾",
       toolBrush: "🖌️ {size}px",
       toolEraser: "🧽 消しゴム",
       toolMirror: "🪞 左右対称",
@@ -343,7 +406,7 @@
       gyroUnsupported: "この端末はジャイロセンサー非対応です（スマホでお試しください）",
       laserOn: "🔴 レーザーオン：指やカーソルを動かして遊ぼう！",
       laserOff: "レーザーをオフにしました",
-      prismOn: "🔮 プリズム投影モード（左上ダブルタップまたはEscで終了）",
+      prismOn: "🔮 プリズム投影（30mm設定・4秒後に完全黒化／タップで調整）",
       airStatus: "👋 空中センサー",
       airOn: "👋 空中ジェスチャーオン：優しく振ってなでる、大きく振って呼ぶ",
       airOff: "空中ジェスチャーをオフにしました",
@@ -389,6 +452,7 @@
     ko: {
       pageTitle: "사이버 고양이 · Cyber Cat",
       prismExitTitle: "더블 탭으로 프리즘 모드 종료",
+      prismExitBtn: "종료",
       qrLink: "QR / 연동",
       awayTitleDefault: "고양이가 놀러 갔어요",
       awayTitleTo: "{cat}이(가) {host}에 놀러 갔어요",
@@ -403,11 +467,31 @@
       menuRoam: "🔄 자동 놀러가기",
       menuSound: "🔊 사운드",
       langToggle: "🌐 한국어",
-      btnFeed: "🐟 간식 주기",
-      btnDraw: "🎨 내 고양이 그리기",
+      btnFeed: "🐟 간식",
+      btnTheme: "🌌 배경",
+      btnDraw: "🎨 그리기",
       btnMenu: "⋯ 메뉴",
-      drawTitle: "🎨 내 고양이 그리기 (256×256)",
-      drawDesc: "반투명 선화 가이드를 따라 자유롭게 그려보세요. 저장하면 1:1 비율로 부드럽게 움직입니다.",
+      themeMeadow: "🌿 네온 초원",
+      themeRain: "🌧️ 사이버 비오는 밤",
+      themeSakura: "🌸 형광 벚꽃숲",
+      themeStarry: "✨ 별빛 반딧불",
+      themeHearth: "🔥 따뜻한 모닥불",
+      ageBadge: "{d}일차",
+      stage1: "아기냥",
+      stage2: "꼬마냥",
+      stage3: "청소년냥",
+      stage4: "어른 고양이",
+      ageDetailGrowing: "🐾 생존 {d}일차 · {stage} (크기 {pct}% · 58일 성묘까지 {left}일 남음)",
+      ageDetailAdult: "👑 생존 {d}일차 · 멋진 어른 고양이로 성장 완료!",
+      levelUp2: "🎉 7일차 꼬마냥 성장! 「📦 네온 종이상자」 잠금 해제",
+      levelUp3: "🎉 21일차 청소년냥 성장! 「👑 픽셀 왕관」 잠금 해제",
+      levelUp4: "🎉 58일차 어른 고양이 완성! 「🌈 무지개 오라」 잠금 해제",
+      drawTitle: "🎨 부위별 고양이 그리기 (뼈대 연동)",
+      drawDesc: "「머리·몸·다리·꼬리」를 탭별로 그리면 각 부위가 독립 관절로 움직여 꼬리 흔들기·꾹꾹이·춤까지 모두 동작합니다.",
+      partHead: "🐱 머리",
+      partBody: "🫧 몸",
+      partLegs: "🐾 다리",
+      partTail: "〰️ 꼬리",
       toolBrush: "🖌️ {size}px",
       toolEraser: "🧽 지우개",
       toolMirror: "🪞 좌우대칭",
@@ -470,7 +554,7 @@
       gyroUnsupported: "이 기기는 자이로 센서를 지원하지 않습니다 (모바일에서 체험하세요)",
       laserOn: "🔴 레이저 켜짐: 손가락이나 마우스를 움직여 놀아주세요!",
       laserOff: "레이저를 껐습니다",
-      prismOn: "🔮 프리즘 투영 모드 (좌상단 더블탭 또는 Esc로 종료)",
+      prismOn: "🔮 프리즘 모드 (기본 30mm · 4초 후 순수 블랙 전환 / 탭하여 크기 조절)",
       airStatus: "👋 공중 감지",
       airOn: "👋 공중 제스처 켜짐: 살살 흔들어 쓰다듬기, 크게 흔들어 부르기",
       airOff: "공중 제스처를 껐습니다",
@@ -705,16 +789,41 @@
     return audioCtx;
   }
 
+  const DAY_MS = 86_400_000;
+  const ADULT_DAYS = 58;
+
+  function calcGrowthFromBornAt(bornAt) {
+    const safeBorn = Number.isFinite(bornAt) && bornAt > 0 ? bornAt : Date.now();
+    const elapsedMs = Math.max(0, Date.now() - safeBorn);
+    const ageDays = Math.floor(elapsedMs / DAY_MS) + 1;
+    const progress = Math.min(1, elapsedMs / ((ADULT_DAYS - 1) * DAY_MS));
+    // Smooth daily physical growth: 0.64x tiny baby kitten (Day 1) -> 1.12x full-grown adult cat (Day 58+)
+    const growthScale = 0.64 + progress * 0.48;
+    let stage = 1;
+    if (ageDays >= ADULT_DAYS) stage = 4;
+    else if (ageDays >= 21) stage = 3;
+    else if (ageDays >= 7) stage = 2;
+    return { ageDays, stage, growthScale, progress };
+  }
+
+  function getAgeVoicePitchMul() {
+    const myCat = getMyCat();
+    const g = calcGrowthFromBornAt((myCat && myCat.bornAt) || localBornAt);
+    // Voice naturally matures over 58 days: high squeaky baby kitten (1.28x) -> warm mellow adult cat (0.88x)!
+    return 1.28 - g.progress * 0.4;
+  }
+
   function playMeow(pitchMul = 1.0) {
     const ctx = ensureAudio();
     if (!ctx) return;
+    const m = pitchMul * getAgeVoicePitchMul();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(620 * pitchMul, now);
-    osc.frequency.exponentialRampToValueAtTime(920 * pitchMul, now + 0.09);
-    osc.frequency.exponentialRampToValueAtTime(520 * pitchMul, now + 0.28);
+    osc.frequency.setValueAtTime(620 * m, now);
+    osc.frequency.exponentialRampToValueAtTime(920 * m, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(520 * m, now + 0.28);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.1, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
@@ -830,8 +939,13 @@
   // -----------------------------
   const pixelCat = window.createPixelCatRenderer ? window.createPixelCatRenderer() : null;
 
+  const THEME_KEYS = ["themeMeadow", "themeRain", "themeSakura", "themeStarry", "themeHearth"];
   const view = {
+    themeIdx: Math.max(0, Math.min(4, Number(localStorage.getItem("cybercat_theme_idx")) || 0)),
     prismMode: false,
+    prismMm: Math.max(18, Math.min(68, Number(localStorage.getItem("cybercat_prism_mm")) || 30)),
+    prismOffsetY: Math.max(-180, Math.min(120, Number(localStorage.getItem("cybercat_prism_oy")) || 0)),
+    prismCalibVisible: false,
     mirrorX: false,
     airPetOn: false,
     voiceOn: false,
@@ -923,6 +1037,8 @@
   let autoRoamTimer = null;
 
   const myCatId = `cat-${deviceId}`;
+  const localBornAt = Number(getOrCreate("cybercat_born_at", () => String(Date.now()))) || Date.now();
+  const initGrowth = calcGrowthFromBornAt(localBornAt);
   const savedCustomSprite = localStorage.getItem("cybercat_custom_sprite") || null;
   const isValidSprite = (s) =>
     typeof s === "string" &&
@@ -950,6 +1066,11 @@
         affection: 42,
         petCount: 0,
         feedCount: 0,
+        xp: Number(localStorage.getItem("cybercat_local_xp")) || 0,
+        bornAt: localBornAt,
+        ageDays: initGrowth.ageDays,
+        growthScale: initGrowth.growthScale,
+        level: initGrowth.stage,
         personality: "好奇探索型",
       },
     ],
@@ -1367,8 +1488,12 @@
     if (!sent) {
       const c = getMyCat();
       if (c) {
-        if (action === "pet") c.affection = Math.min(100, c.affection + 4);
-        if (action === "feed") c.hunger = Math.max(0, c.hunger - 25);
+        if (action === "pet") { c.affection = Math.min(100, c.affection + 4); c.xp = (c.xp || 0) + 4; }
+        if (action === "feed") { c.hunger = Math.max(0, c.hunger - 25); c.xp = (c.xp || 0) + 10; }
+        if (action === "play" || action === "wave") { c.xp = (c.xp || 0) + 6; }
+        if (action === "nap") { c.xp = (c.xp || 0) + 3; }
+        hydrateCatAge(c);
+        localStorage.setItem("cybercat_local_xp", String(c.xp || 0));
       }
       syncUI();
       handleLocalReaction(action, zone, catId || myCatId);
@@ -1400,16 +1525,45 @@
   // -----------------------------
   // 5. Balanced Top HUD & Streamlined Menu Sync
   // -----------------------------
+  let lastKnownMyStage = 0;
+
+  function hydrateCatAge(cat) {
+    if (!cat) return;
+    if (cat.ownerDeviceId === deviceId && typeof cat.bornAt === "number" && cat.bornAt > 0) {
+      localStorage.setItem("cybercat_born_at", String(cat.bornAt));
+    }
+    const g = calcGrowthFromBornAt(cat.bornAt || localBornAt);
+    cat.ageDays = typeof cat.ageDays === "number" && cat.ageDays >= 1 ? cat.ageDays : g.ageDays;
+    cat.growthScale = typeof cat.growthScale === "number" && cat.growthScale > 0 ? cat.growthScale : g.growthScale;
+    cat.level = typeof cat.level === "number" && cat.level >= 1 ? cat.level : g.stage;
+  }
+
+  function checkStageMilestoneToast(cat) {
+    if (!cat) return;
+    hydrateCatAge(cat);
+    const stg = cat.level || 1;
+    if (lastKnownMyStage > 0 && stg > lastKnownMyStage) {
+      playCleanSparkle();
+      if (stg === 2) showToast(t("levelUp2"), 3600);
+      else if (stg === 3) showToast(t("levelUp3"), 3600);
+      else if (stg >= 4) showToast(t("levelUp4"), 4000);
+    }
+    lastKnownMyStage = stg;
+  }
+
   function syncUI() {
     const awayOverlay = document.getElementById("awayOverlay");
     const myCat = getMyCat();
     const hereCats = getCatsOnThisDevice();
 
     if (myCat) {
+      checkStageMilestoneToast(myCat);
       document.getElementById("inputCatName").value = myCat.name;
       document.getElementById("barEnergy").style.width = `${myCat.energy}%`;
       document.getElementById("barFullness").style.width = `${100 - myCat.hunger}%`;
       document.getElementById("barAffection").style.width = `${myCat.affection}%`;
+      const ageEl = document.getElementById("ageBadge");
+      if (ageEl) ageEl.textContent = t("ageBadge", { d: myCat.ageDays || 1 });
     }
     document.getElementById("btnAutoRoam").classList.toggle("active", Boolean(roomState.autoRoam));
 
@@ -1461,13 +1615,22 @@
   let cachedCubeBox = null;
 
   function computeCubeBox() {
-    if (view.prismMode && isMobile) {
-      const boxSize = Math.min(W * 0.84, H * 0.44);
+    if (view.prismMode) {
+      // Physical calibration: ~68mm smartphone width (iPhone 15/16/17 Pro) -> ~5.9 CSS px/mm!
+      // Deduct 1.5mm optical bevel margin so the neon cat never clips on the glass cube edge.
+      const pxPerMm = isMobile ? Math.min(W, H) / 68 : 4.2;
+      const effectiveMm = Math.max(16, view.prismMm - 1.5);
+      const maxAllow = Math.min(W - 12, H - 40);
+      const boxSize = Math.max(88, Math.min(maxAllow, Math.round(effectiveMm * pxPerMm)));
+      const baseTop = isMobile
+        ? Math.floor(H - boxSize - 76 + view.prismOffsetY)
+        : Math.floor((H - boxSize) / 2 + view.prismOffsetY);
+      const clampedTop = Math.max(16, Math.min(H - boxSize - 16, baseTop));
       cachedCubeBox = {
         left: Math.floor((W - boxSize) / 2),
-        top: Math.floor(H - boxSize - 36),
-        width: Math.floor(boxSize),
-        height: Math.floor(boxSize),
+        top: clampedTop,
+        width: boxSize,
+        height: boxSize,
       };
       return cachedCubeBox;
     }
@@ -1857,10 +2020,13 @@
           }
         }
 
+        const liveGrowth = calcGrowthFromBornAt(catMeta.bornAt || localBornAt);
         presentRenderList.push({
           id: a.id,
           colorIdx: catMeta.colorIdx,
           country: catMeta.country || "",
+          level: catMeta.level || liveGrowth.stage,
+          growthScale: catMeta.growthScale || liveGrowth.growthScale,
           customSprite: catMeta.customSprite || null,
           presence: a.presence,
           x: a.x,
@@ -1927,7 +2093,16 @@
 
         const cubeBox = getCubeBox();
         if (pixelCat) {
-          pixelCat.render(ctx, cubeBox, presentRenderList, sharedProps, dt, tSec, view.prismMode);
+          pixelCat.render(
+            ctx,
+            cubeBox,
+            presentRenderList,
+            sharedProps,
+            dt,
+            tSec,
+            view.prismMode,
+            view.prismMode && view.prismCalibVisible
+          );
         }
       } finally {
         ctx.restore();
@@ -2523,9 +2698,30 @@
 
   canvas.addEventListener("pointerdown", () => {
     if (!menuDrawer.classList.contains("hidden")) closeMenu();
+    if (view.prismMode) showPrismCalibTemporarily();
   });
 
+  document.getElementById("ageBadge").onclick = () => {
+    const myCat = getMyCat();
+    const g = calcGrowthFromBornAt((myCat && myCat.bornAt) || localBornAt);
+    const days = (myCat && myCat.ageDays) || g.ageDays;
+    const stageKey = `stage${Math.min(4, Math.max(1, (myCat && myCat.level) || g.stage))}`;
+    if (days >= ADULT_DAYS) {
+      showToast(t("ageDetailAdult", { d: days }), 3000);
+    } else {
+      const pct = Math.round(((myCat && myCat.growthScale) || g.growthScale) / 1.12 * 100);
+      showToast(t("ageDetailGrowing", { d: days, stage: t(stageKey), pct, left: ADULT_DAYS - days }), 3200);
+    }
+  };
+
   document.getElementById("btnFeed").onclick = () => interact("feed");
+
+  document.getElementById("btnTheme").onclick = () => {
+    view.themeIdx = (view.themeIdx + 1) % THEME_KEYS.length;
+    localStorage.setItem("cybercat_theme_idx", String(view.themeIdx));
+    if (pixelCat) pixelCat.setThemeIdx(view.themeIdx);
+    showToast(t(THEME_KEYS[view.themeIdx]), 1800);
+  };
 
   document.getElementById("btnDrawCat").onclick = () => {
     closeMenu();
@@ -2567,19 +2763,45 @@
     }
   };
 
-  // --- 256x256 Native High-Res Freehand Cat Drawing Board ---
+  // --- 256x256 4-Part Layered Skeletal Cat Drawing Board (Head / Body / Legs / Tail) ---
   const drawModal = document.getElementById("drawModal");
   const drawCanvas = document.getElementById("drawCanvas");
   const drawCtx = drawCanvas.getContext("2d");
   const drawPaletteEl = document.getElementById("drawPalette");
+  const partTabsEl = document.getElementById("partTabs");
 
-  const paintCanvas = document.createElement("canvas");
-  paintCanvas.width = 256;
-  paintCanvas.height = 256;
-  const paintCtx = paintCanvas.getContext("2d", { willReadFrequently: true });
+  const PART_NAMES = ["head", "body", "legs", "tail"];
+  const RIG_MAGIC = [
+    [87, 255, 255],
+    [255, 94, 247],
+    [255, 228, 36],
+    [87, 238, 82],
+  ];
+  // Shared 2x2 atlas layout in 256x256 PNG (each quadrant = 128x128 preserving exact shared coordinates!)
+  const ATLAS_QUADS = {
+    body: [0, 0],
+    head: [128, 0],
+    tail: [0, 128],
+    legs: [128, 128],
+  };
+
+  function makeLayerCanvas() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    return { canvas: c, ctx: c.getContext("2d", { willReadFrequently: true }) };
+  }
+
+  const partLayers = {
+    head: makeLayerCanvas(),
+    body: makeLayerCanvas(),
+    legs: makeLayerCanvas(),
+    tail: makeLayerCanvas(),
+  };
 
   const BRUSH_SIZES = [3, 5, 9];
   const drawState = {
+    activePart: "head",
     hex: "#57ffff",
     brushIdx: 0,
     eraser: false,
@@ -2590,7 +2812,26 @@
     undoStack: [],
   };
 
-  function drawWireframeCatOn256(g, isGuide, mainHex = "#57ffff") {
+  function layerHasInk(part) {
+    const d = partLayers[part].ctx.getImageData(0, 0, 256, 256).data;
+    for (let i = 3; i < d.length; i += 32) {
+      if (d[i] > 20) return true;
+    }
+    return false;
+  }
+
+  function updatePartTabBadges() {
+    if (!partTabsEl) return;
+    partTabsEl.querySelectorAll(".part-tab").forEach((btn) => {
+      const part = btn.getAttribute("data-part");
+      btn.classList.toggle("active", part === drawState.activePart);
+      btn.classList.toggle("has-ink", Boolean(part && layerHasInk(part)));
+    });
+  }
+
+  // Draw one specific anatomical part of the default neon wireframe cat onto a 256x256 context
+  function drawWireframePartOn256(g, part, mode, mainHex = "#57ffff") {
+    // mode: "solid" (template ink) | "focus" (bright active guide) | "dim" (faint inactive guide)
     const ox = 132;
     const oy = 228;
     const S = 6.6;
@@ -2602,54 +2843,55 @@
       g.stroke();
     };
 
-    const cMain = isGuide ? "rgba(87, 255, 255, 0.28)" : mainHex;
-    const cAcc = isGuide ? "rgba(155, 200, 255, 0.22)" : "#9b7cff";
-    const cEar = isGuide ? "rgba(255, 94, 247, 0.26)" : "#ff5ef7";
-    const cCream = isGuide ? "rgba(255, 248, 240, 0.28)" : "#fff8f0";
+    const alpha = mode === "focus" ? 0.58 : 0.16;
+    const cMain = mode === "solid" ? mainHex : `rgba(87, 255, 255, ${alpha})`;
+    const cAcc = mode === "solid" ? "#9b7cff" : `rgba(155, 200, 255, ${alpha * 0.85})`;
+    const cEar = mode === "solid" ? "#ff5ef7" : `rgba(255, 94, 247, ${alpha})`;
+    const cCream = mode === "solid" ? "#fff8f0" : `rgba(255, 248, 240, ${alpha})`;
 
     g.save();
     g.lineCap = "round";
     g.lineJoin = "round";
-    g.lineWidth = isGuide ? 2 : 5;
-    if (isGuide) g.setLineDash([5, 4]);
+    g.lineWidth = mode === "solid" ? 5 : mode === "focus" ? 2.4 : 1.5;
+    if (mode !== "solid") g.setLineDash(mode === "focus" ? [6, 4] : [3, 5]);
 
-    L(-9, -10, -2, -12, cMain);
-    L(-2, -12, 5, -11, cMain);
-    L(-9, -10, -10, -4, cMain);
-    L(-10, -4, 6, -4, cAcc);
-    L(5, -11, 7, -5, cCream);
-
-    const hx = 8, hy = -16;
-    L(hx - 4, hy + 2, hx - 4, hy - 3, cMain);
-    L(hx - 4, hy - 3, hx + 2, hy - 4, cMain);
-    L(hx + 2, hy - 4, hx + 5, hy - 1, cMain);
-    L(hx + 5, hy - 1, hx + 7, hy + 1, cCream);
-    L(hx + 7, hy + 1, hx + 4, hy + 3, cCream);
-    L(hx + 4, hy + 3, hx - 2, hy + 3, cAcc);
-    L(hx - 3, hy - 3, hx - 2, hy - 9, cMain);
-    L(hx - 2, hy - 9, hx + 1, hy - 4, cEar);
-    L(hx + 1, hy - 4, hx + 3, hy - 8, cAcc);
-    L(hx + 3, hy - 8, hx + 4, hy - 2, cMain);
-
-    L(-9, -4, -10, 0, cAcc);
-    L(-6, -4, -6, 0, cMain);
-    L(3, -4, 3, 0, cAcc);
-    L(6, -4, 7, 0, cCream);
-
-    L(-9, -10, -14, -15, cMain);
-    L(-14, -15, -16, -22, cAcc);
-    L(-16, -22, -12, -26, cCream);
-
-    g.setLineDash([]);
-    g.fillStyle = isGuide ? "rgba(255, 255, 255, 0.35)" : "#ffffff";
-    g.beginPath();
-    g.arc(ox + (hx + 3) * S, oy + (hy - 1) * S, isGuide ? 2.5 : 3.5, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = isGuide ? "rgba(255, 94, 247, 0.35)" : "#ff5ef7";
-    g.beginPath();
-    g.arc(ox + (hx + 7) * S, oy + (hy + 1) * S, isGuide ? 2.5 : 3.5, 0, Math.PI * 2);
-    g.fill();
-
+    if (part === "body") {
+      L(-9, -10, -2, -12, cMain);
+      L(-2, -12, 5, -11, cMain);
+      L(-9, -10, -10, -4, cMain);
+      L(-10, -4, 6, -4, cAcc);
+      L(5, -11, 7, -5, cCream);
+    } else if (part === "head") {
+      const hx = 8, hy = -16;
+      L(hx - 4, hy + 2, hx - 4, hy - 3, cMain);
+      L(hx - 4, hy - 3, hx + 2, hy - 4, cMain);
+      L(hx + 2, hy - 4, hx + 5, hy - 1, cMain);
+      L(hx + 5, hy - 1, hx + 7, hy + 1, cCream);
+      L(hx + 7, hy + 1, hx + 4, hy + 3, cCream);
+      L(hx + 4, hy + 3, hx - 2, hy + 3, cAcc);
+      L(hx - 3, hy - 3, hx - 2, hy - 9, cMain);
+      L(hx - 2, hy - 9, hx + 1, hy - 4, cEar);
+      L(hx + 1, hy - 4, hx + 3, hy - 8, cAcc);
+      L(hx + 3, hy - 8, hx + 4, hy - 2, cMain);
+      g.setLineDash([]);
+      g.fillStyle = mode === "solid" ? "#ffffff" : `rgba(255, 255, 255, ${alpha})`;
+      g.beginPath();
+      g.arc(ox + (hx + 3) * S, oy + (hy - 1) * S, mode === "solid" ? 3.5 : 2.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = mode === "solid" ? "#ff5ef7" : `rgba(255, 94, 247, ${alpha})`;
+      g.beginPath();
+      g.arc(ox + (hx + 7) * S, oy + (hy + 1) * S, mode === "solid" ? 3.5 : 2.5, 0, Math.PI * 2);
+      g.fill();
+    } else if (part === "legs") {
+      L(-9, -4, -10, 0, cAcc);
+      L(-6, -4, -6, 0, cMain);
+      L(3, -4, 3, 0, cAcc);
+      L(6, -4, 7, 0, cCream);
+    } else if (part === "tail") {
+      L(-9, -10, -14, -15, cMain);
+      L(-14, -15, -16, -22, cAcc);
+      L(-16, -22, -12, -26, cCream);
+    }
     g.restore();
   }
 
@@ -2657,20 +2899,14 @@
     drawCtx.fillStyle = "#000000";
     drawCtx.fillRect(0, 0, 256, 256);
 
-    drawWireframeCatOn256(drawCtx, true);
+    // Highlight active part's guide brightly while dimming other parts for clear alignment
+    for (const part of PART_NAMES) {
+      drawWireframePartOn256(drawCtx, part, part === drawState.activePart ? "focus" : "dim");
+    }
 
-    drawCtx.strokeStyle = "rgba(87, 255, 255, 0.14)";
-    drawCtx.lineWidth = 1;
-    drawCtx.setLineDash([4, 4]);
-    drawCtx.beginPath();
-    drawCtx.moveTo(0, 198.5);
-    drawCtx.lineTo(256, 198.5);
-    drawCtx.stroke();
-    drawCtx.setLineDash([]);
-    drawCtx.fillStyle = "rgba(180, 235, 255, 0.28)";
+    drawCtx.fillStyle = "rgba(180, 235, 255, 0.34)";
     drawCtx.font = "10px -apple-system, sans-serif";
     drawCtx.fillText(t("guideTrace"), 6, 16);
-    drawCtx.fillText(t("guideLegs"), 6, 246);
 
     if (drawState.mirror) {
       drawCtx.strokeStyle = "rgba(87, 255, 255, 0.48)";
@@ -2680,12 +2916,22 @@
       drawCtx.stroke();
     }
 
-    drawCtx.drawImage(paintCanvas, 0, 0);
+    // Draw inactive user layers at 52% opacity so you see whole cat, active layer at 100%!
+    const order = ["tail", "legs", "body", "head"];
+    for (const part of order) {
+      drawCtx.save();
+      drawCtx.globalAlpha = part === drawState.activePart ? 1.0 : 0.48;
+      drawCtx.drawImage(partLayers[part].canvas, 0, 0);
+      drawCtx.restore();
+    }
+    updatePartTabBadges();
   }
 
   function drawHdSideCatTemplate() {
-    paintCtx.clearRect(0, 0, 256, 256);
-    drawWireframeCatOn256(paintCtx, false, drawState.hex);
+    for (const part of PART_NAMES) {
+      partLayers[part].ctx.clearRect(0, 0, 256, 256);
+      drawWireframePartOn256(partLayers[part].ctx, part, "solid", drawState.hex);
+    }
   }
 
   function buildDrawPalette() {
@@ -2709,8 +2955,12 @@
   }
 
   function pushDrawUndo() {
-    drawState.undoStack.push(paintCtx.getImageData(0, 0, 256, 256));
-    if (drawState.undoStack.length > 20) drawState.undoStack.shift();
+    const snap = {};
+    for (const part of PART_NAMES) {
+      snap[part] = partLayers[part].ctx.getImageData(0, 0, 256, 256);
+    }
+    drawState.undoStack.push(snap);
+    if (drawState.undoStack.length > 15) drawState.undoStack.shift();
   }
 
   function getDrawPos(clientX, clientY) {
@@ -2723,44 +2973,109 @@
 
   function strokeLineOnPaint(x0, y0, x1, y1) {
     const size = BRUSH_SIZES[drawState.brushIdx];
-    paintCtx.save();
-    paintCtx.lineCap = "round";
-    paintCtx.lineJoin = "round";
-    paintCtx.lineWidth = size;
+    const g = partLayers[drawState.activePart].ctx;
+    g.save();
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.lineWidth = size;
     if (drawState.eraser) {
-      paintCtx.globalCompositeOperation = "destination-out";
-      paintCtx.strokeStyle = "rgba(0,0,0,1)";
+      g.globalCompositeOperation = "destination-out";
+      g.strokeStyle = "rgba(0,0,0,1)";
     } else {
-      paintCtx.globalCompositeOperation = "source-over";
-      paintCtx.strokeStyle = drawState.hex;
+      g.globalCompositeOperation = "source-over";
+      g.strokeStyle = drawState.hex;
     }
-    paintCtx.beginPath();
-    paintCtx.moveTo(x0, y0);
-    paintCtx.lineTo(x1, y1);
-    paintCtx.stroke();
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
 
     if (drawState.mirror) {
-      paintCtx.beginPath();
-      paintCtx.moveTo(256 - x0, y0);
-      paintCtx.lineTo(256 - x1, y1);
-      paintCtx.stroke();
+      g.beginPath();
+      g.moveTo(256 - x0, y0);
+      g.lineTo(256 - x1, y1);
+      g.stroke();
     }
-    paintCtx.restore();
+    g.restore();
     renderDrawBoard();
+  }
+
+  function hasRig4Magic(imgData) {
+    const d = imgData.data;
+    for (let i = 0; i < 4; i++) {
+      const p = i * 4;
+      if (d[p + 3] < 240) return false;
+      if (
+        Math.abs(d[p] - RIG_MAGIC[i][0]) > 4 ||
+        Math.abs(d[p + 1] - RIG_MAGIC[i][1]) > 4 ||
+        Math.abs(d[p + 2] - RIG_MAGIC[i][2]) > 4
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function packRig4AtlasDataUrl() {
+    const atlas = document.createElement("canvas");
+    atlas.width = 256;
+    atlas.height = 256;
+    const g = atlas.getContext("2d");
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+
+    for (const part of PART_NAMES) {
+      const [qx, qy] = ATLAS_QUADS[part];
+      g.drawImage(partLayers[part].canvas, 0, 0, 256, 256, qx, qy, 128, 128);
+    }
+
+    // Write lossless 4-pixel magic signature at (0..3, 0) so pixel-cat.js activates 4-part skeletal rigging!
+    for (let i = 0; i < 4; i++) {
+      const [r, gr, b] = RIG_MAGIC[i];
+      g.fillStyle = `rgb(${r},${gr},${b})`;
+      g.fillRect(i, 0, 1, 1);
+    }
+    return atlas.toDataURL("image/png");
+  }
+
+  function clearAllPartLayers() {
+    for (const part of PART_NAMES) {
+      partLayers[part].ctx.clearRect(0, 0, 256, 256);
+    }
   }
 
   function openDrawBoard() {
     const myCat = getMyCat();
     const existing = (myCat && myCat.customSprite) || localStorage.getItem("cybercat_custom_sprite");
     drawState.undoStack = [];
+    drawState.activePart = "head";
     buildDrawPalette();
-    paintCtx.clearRect(0, 0, 256, 256);
+    clearAllPartLayers();
 
     if (existing && existing.startsWith("data:image/")) {
       const im = new Image();
       im.onload = () => {
-        paintCtx.clearRect(0, 0, 256, 256);
-        paintCtx.drawImage(im, 0, 0, 256, 256);
+        const tmp = document.createElement("canvas");
+        tmp.width = 256;
+        tmp.height = 256;
+        const tg = tmp.getContext("2d", { willReadFrequently: true });
+        tg.drawImage(im, 0, 0, 256, 256);
+        const headRow = tg.getImageData(0, 0, 4, 1);
+        clearAllPartLayers();
+        if (hasRig4Magic(headRow)) {
+          // Unpack all 4 editable layers cleanly back onto the 256x256 drawing board!
+          for (const part of PART_NAMES) {
+            const [qx, qy] = ATLAS_QUADS[part];
+            const lg = partLayers[part].ctx;
+            lg.imageSmoothingEnabled = true;
+            lg.drawImage(tmp, qx, qy, 128, 128, 0, 0, 256, 256);
+            if (part === "body") lg.clearRect(0, 0, 10, 4);
+          }
+        } else {
+          // Legacy single-layer drawing loads cleanly onto the Body layer
+          partLayers.body.ctx.drawImage(tmp, 0, 0, 256, 256);
+          drawState.activePart = "body";
+        }
         renderDrawBoard();
       };
       im.src = existing;
@@ -2768,6 +3083,18 @@
       renderDrawBoard();
     }
     drawModal.classList.remove("hidden");
+  }
+
+  if (partTabsEl) {
+    partTabsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".part-tab");
+      if (!btn) return;
+      const part = btn.getAttribute("data-part");
+      if (part && PART_NAMES.includes(part)) {
+        drawState.activePart = part;
+        renderDrawBoard();
+      }
+    });
   }
 
   drawCanvas.addEventListener("pointerdown", (e) => {
@@ -2822,17 +3149,19 @@
     showToast(t("drawTemplateLoaded"));
   };
 
+  // Auto-align ALL 4 layers synchronously so relative joints stay 100% locked together!
   document.getElementById("btnToolOptimize").onclick = () => {
-    const imgData = paintCtx.getImageData(0, 0, 256, 256);
-    const d = imgData.data;
     let minX = 256, maxX = -1, minY = 256, maxY = -1;
-    for (let y = 0; y < 256; y++) {
-      for (let x = 0; x < 256; x++) {
-        if (d[(y * 256 + x) * 4 + 3] > 24) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+    for (const part of PART_NAMES) {
+      const d = partLayers[part].ctx.getImageData(0, 0, 256, 256).data;
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < 256; x++) {
+          if (d[(y * 256 + x) * 4 + 3] > 24) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
         }
       }
     }
@@ -2843,53 +3172,54 @@
     pushDrawUndo();
     const cw = maxX - minX + 1;
     const ch = maxY - minY + 1;
-    const tmp = document.createElement("canvas");
-    tmp.width = cw;
-    tmp.height = ch;
-    tmp.getContext("2d").drawImage(paintCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
-
     const scale = Math.min(216 / cw, 206 / ch);
     const nw = Math.round(cw * scale);
     const nh = Math.round(ch * scale);
     const ox = Math.round((256 - nw) / 2);
-    const oy = Math.max(12, 240 - nh);
+    const oy = Math.max(12, 232 - nh);
 
-    paintCtx.clearRect(0, 0, 256, 256);
-    paintCtx.imageSmoothingEnabled = true;
-    paintCtx.imageSmoothingQuality = "high";
-    paintCtx.drawImage(tmp, 0, 0, cw, ch, ox, oy, nw, nh);
+    const tmp = document.createElement("canvas");
+    tmp.width = cw;
+    tmp.height = ch;
+    const tg = tmp.getContext("2d");
+
+    for (const part of PART_NAMES) {
+      const lg = partLayers[part].ctx;
+      tg.clearRect(0, 0, cw, ch);
+      tg.drawImage(partLayers[part].canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+      lg.clearRect(0, 0, 256, 256);
+      lg.imageSmoothingEnabled = true;
+      lg.imageSmoothingQuality = "high";
+      lg.drawImage(tmp, 0, 0, cw, ch, ox, oy, nw, nh);
+    }
     renderDrawBoard();
     showToast(t("drawOptimized"));
   };
 
   document.getElementById("btnToolUndo").onclick = () => {
     if (drawState.undoStack.length === 0) return;
-    paintCtx.putImageData(drawState.undoStack.pop(), 0, 0);
+    const snap = drawState.undoStack.pop();
+    for (const part of PART_NAMES) {
+      if (snap[part]) partLayers[part].ctx.putImageData(snap[part], 0, 0);
+    }
     renderDrawBoard();
   };
 
   document.getElementById("btnToolClear").onclick = () => {
     pushDrawUndo();
-    paintCtx.clearRect(0, 0, 256, 256);
+    // Clear current active layer only (so you can redraw just the tail without wiping the head!)
+    partLayers[drawState.activePart].ctx.clearRect(0, 0, 256, 256);
     renderDrawBoard();
   };
 
   document.getElementById("btnSaveDraw").onclick = () => {
-    const d = paintCtx.getImageData(0, 0, 256, 256).data;
-    let hasInk = false;
-    for (let i = 3; i < d.length; i += 16) {
-      if (d[i] > 20) { hasInk = true; break; }
-    }
-    if (!hasInk) {
+    const anyInk = PART_NAMES.some((p) => layerHasInk(p));
+    if (!anyInk) {
       showToast(t("drawEmptySave"));
       return;
     }
 
-    // Export tightly compressed 256x256 WebP (quality 0.78 -> ~4-10KB typical!)
-    let dataUrl = paintCanvas.toDataURL("image/webp", 0.78);
-    if (!dataUrl.startsWith("data:image/webp") || dataUrl.length > 60000) {
-      dataUrl = paintCanvas.toDataURL("image/png");
-    }
+    const dataUrl = packRig4AtlasDataUrl();
     if (dataUrl.length > 64000) {
       showToast(t("drawTooLarge"));
       return;
@@ -2923,6 +3253,45 @@
     syncUI();
   };
 
+  const prismCalibBar = document.getElementById("prismCalibBar");
+  let prismCalibTimer = null;
+
+  function updatePrismCalibUI() {
+    const lbl = document.getElementById("prismSizeLabel");
+    if (lbl) lbl.textContent = `${view.prismMm}mm`;
+    if (prismCalibBar) {
+      prismCalibBar.querySelectorAll("[data-mm]").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.getAttribute("data-mm")) === view.prismMm);
+      });
+    }
+  }
+
+  function showPrismCalibTemporarily() {
+    if (!view.prismMode || !prismCalibBar) return;
+    view.prismCalibVisible = true;
+    prismCalibBar.classList.remove("hidden", "faded");
+    updatePrismCalibUI();
+    clearTimeout(prismCalibTimer);
+    prismCalibTimer = setTimeout(() => {
+      view.prismCalibVisible = false;
+      prismCalibBar.classList.add("faded");
+    }, 4500);
+  }
+
+  function setPrismSize(mm) {
+    view.prismMm = Math.max(18, Math.min(68, Math.round(mm)));
+    localStorage.setItem("cybercat_prism_mm", String(view.prismMm));
+    computeCubeBox();
+    showPrismCalibTemporarily();
+  }
+
+  function nudgePrismY(delta) {
+    view.prismOffsetY = Math.max(-180, Math.min(120, view.prismOffsetY + delta));
+    localStorage.setItem("cybercat_prism_oy", String(view.prismOffsetY));
+    computeCubeBox();
+    showPrismCalibTemporarily();
+  }
+
   function togglePrism(forceOff = false) {
     view.prismMode = forceOff ? false : !view.prismMode;
     view.mirrorX = view.prismMode;
@@ -2931,9 +3300,26 @@
     document.getElementById("btnPrism").classList.toggle("active", view.prismMode);
     closeMenu();
     if (view.prismMode) {
-      showToast(t("prismOn"), 2600);
+      showPrismCalibTemporarily();
+      showToast(t("prismOn"), 2800);
+    } else if (prismCalibBar) {
+      clearTimeout(prismCalibTimer);
+      view.prismCalibVisible = false;
+      prismCalibBar.classList.add("hidden");
     }
   }
+
+  if (prismCalibBar) {
+    prismCalibBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-mm]");
+      if (btn) setPrismSize(Number(btn.getAttribute("data-mm")));
+    });
+  }
+  document.getElementById("btnPrismShrink").onclick = () => setPrismSize(view.prismMm - 1);
+  document.getElementById("btnPrismGrow").onclick = () => setPrismSize(view.prismMm + 1);
+  document.getElementById("btnPrismUp").onclick = () => nudgePrismY(-12);
+  document.getElementById("btnPrismDown").onclick = () => nudgePrismY(12);
+  document.getElementById("btnPrismExit").onclick = () => togglePrism(true);
 
   document.getElementById("btnPrism").onclick = () => togglePrism();
   document.getElementById("btnGyro").onclick = toggleGyro;
@@ -3067,6 +3453,7 @@
   };
 
   // Boot
+  if (pixelCat) pixelCat.setThemeIdx(view.themeIdx);
   applyI18nToDOM();
   syncRoomUrl();
   syncUI();
