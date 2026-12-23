@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>赛博小猫 · Cyber Cat</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Hidden camera video for 100% local air-gesture petting -->
+  <video id="camVideo" playsinline autoplay muted class="hidden-media"></video>
+  <canvas id="camCanvas" width="64" height="48" class="hidden-media"></canvas>
+
+  <!-- Invisible double-tap exit zone for Prism Mode -->
+  <div id="prismExitZone" data-i18n-title="prismExitTitle" title="双击退出棱镜模式"></div>
+
+  <!-- Sleek Minimalist Top HUD -->
+  <header id="topHud" class="hud top-hud">
+    <div class="hud-panel hud-left">
+      <div class="identity-row">
+        <span id="connDot" class="dot offline"></span>
+        <span id="catNameDisplay" class="cat-name">青团</span>
+        <span id="personalityTag" class="tag">好奇探索型</span>
+      </div>
+      <button id="btnRoomModal" class="room-chip" type="button">
+        <span class="room-hash">#</span><code id="roomCodeText">cat</code>
+        <span class="room-sep">·</span>
+        <span data-i18n="qrLink">扫码联机</span>
+      </button>
+    </div>
+
+    <div class="hud-panel hud-right">
+      <div id="devicePills" class="device-pills"></div>
+      <div class="stats-row">
+        <div class="stat" title="Energy"><span class="stat-icon">⚡</span><div class="bar"><div id="barEnergy" class="fill energy"></div></div></div>
+        <div class="stat" title="Fullness"><span class="stat-icon">🐟</span><div class="bar"><div id="barFullness" class="fill fullness"></div></div></div>
+        <div class="stat" title="Affection"><span class="stat-icon">💖</span><div class="bar"><div id="barAffection" class="fill affection"></div></div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Center toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Empty-screen overlay when all cats are visiting other devices -->
+  <div id="awayOverlay" class="away-overlay hidden">
+    <div class="away-card">
+      <div class="away-icon">🐾</div>
+      <div id="awayTitle" class="away-title" data-i18n="awayTitleDefault">小猫跑去串门啦</div>
+      <div id="awaySub" class="away-sub" data-i18n="awaySub">点击下方按钮、摇一摇手机或喊一声“过来”，它就会跑回这块屏幕</div>
+      <button id="btnSummonMain" class="primary-btn" data-i18n="btnSummon">🐟 喊我的猫回家</button>
+    </div>
+  </div>
+
+  <!-- Minimalist Bottom Dock + Live Sensor Pill + Streamlined Menu Drawer -->
+  <footer id="bottomHud" class="hud bottom-hud">
+    <!-- Subtle real-time indicator when Voice or Air Gesture is active -->
+    <div id="sensorBar" class="sensor-bar hidden">
+      <div id="voiceStatusPill" class="sensor-pill hidden">
+        <span class="pulse-dot voice"></span>
+        <span id="voiceStatusText">🎙️ 聆听中…</span>
+      </div>
+      <div id="airStatusPill" class="sensor-pill hidden">
+        <span class="pulse-dot air"></span>
+        <span id="airStatusText">👋 隔空感应</span>
+        <span class="meter-track"><span id="airMeterFill" class="meter-fill"></span></span>
+      </div>
+    </div>
+
+    <div id="menuDrawer" class="menu-drawer hidden">
+      <div class="menu-grid">
+        <button id="btnPlay" class="tog-btn" data-i18n="menuLaser">🔴 逗猫激光</button>
+        <button id="btnNap" class="tog-btn" data-i18n="menuNap">💤 哄睡打盹</button>
+        <button id="btnGyro" class="tog-btn" data-i18n="menuGyro">📐 重力摔倒</button>
+        <button id="btnAirPet" class="tog-btn" data-i18n="menuAir">👋 隔空手势</button>
+        <button id="btnVoice" class="tog-btn" data-i18n="menuVoice">🎙️ 语音召唤</button>
+        <button id="btnPrism" class="tog-btn" data-i18n="menuPrism">🔮 棱镜投影</button>
+        <button id="btnAutoRoam" class="tog-btn active" data-i18n="menuRoam">🔄 自主串门</button>
+        <button id="btnSound" class="tog-btn active" data-i18n="menuSound">🔊 音效</button>
+        <button id="btnLang" class="tog-btn">🌐 EN</button>
+      </div>
+    </div>
+
+    <div class="action-dock">
+      <button id="btnFeed" class="act-btn" data-i18n="btnFeed">🐟 喂食</button>
+      <button id="btnDrawCat" class="act-btn accent" data-i18n="btnDraw">🎨 画我的猫</button>
+      <button id="btnMenuToggle" class="act-btn" data-i18n="btnMenu">⋯ 菜单</button>
+    </div>
+  </footer>
+
+  <!-- 256x256 High-Res Freehand Cat Drawing Board Modal -->
+  <div id="drawModal" class="modal hidden">
+    <div class="modal-card draw-card">
+      <div class="modal-header">
+        <h3 data-i18n="drawTitle">🎨 画我的专属小猫（256×256）</h3>
+        <button id="btnCloseDraw" class="close-btn">✕</button>
+      </div>
+      <p class="modal-desc" data-i18n="drawDesc">参照半透明默认线稿轮廓顺滑涂画，保存后按 1:1 精致比例上场，四肢与尾巴无缝活动。</p>
+
+      <div class="draw-canvas-wrap">
+        <canvas id="drawCanvas" width="256" height="256"></canvas>
+      </div>
+
+      <div id="drawPalette" class="draw-palette"></div>
+
+      <div class="draw-tools">
+        <button id="btnBrushSize" class="mini-btn">🖌️ 3px</button>
+        <button id="btnToolEraser" class="mini-btn" data-i18n="toolEraser">🧽 橡皮</button>
+        <button id="btnToolMirror" class="mini-btn" data-i18n="toolMirror">🪞 对称</button>
+        <button id="btnToolTemplate" class="mini-btn" data-i18n="toolTemplate">🐱 载入线稿</button>
+        <button id="btnToolOptimize" class="mini-btn" data-i18n="toolOptimize">✨ 自动对齐</button>
+        <button id="btnToolUndo" class="mini-btn" data-i18n="toolUndo">↩️ 撤销</button>
+        <button id="btnToolClear" class="mini-btn" data-i18n="toolClear">🗑️ 清空</button>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnSaveDraw" class="primary-btn full span-2" data-i18n="btnSaveDraw">✨ 保存并让我的小猫上场</button>
+        <button id="btnResetWireCat" class="mini-btn action-half span-2" data-i18n="btnResetWire">🔄 恢复默认线稿小猫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room / QR Sync Modal -->
+  <div id="roomModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="roomTitle">跨设备联机（同房间互串）</h3>
+        <button id="btnCloseModal" class="close-btn">✕</button>
+      </div>
+      <p class="modal-desc" data-i18n="roomDesc">每台设备拥有 1 只专属小猫，不同房间号完全隔离；扫码进入同一房间即可互相串门。</p>
+
+      <div class="qr-box">
+        <img id="qrImg" alt="QR Code" />
+        <div class="qr-tip" data-i18n="qrTip">长按二维码可保存/转发，或点下方按钮分享给好友</div>
+      </div>
+
+      <div class="form-row">
+        <label data-i18n="labelRoom">房间号</label>
+        <div class="input-inline">
+          <input id="inputRoom" type="text" maxlength="24" placeholder="cat-88a1" />
+          <button id="btnJoinRoom" class="primary-btn small" data-i18n="btnJoin">进入</button>
+          <button id="btnRandomRoom" class="mini-btn" data-i18n="btnRandom">随机</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label data-i18n="labelDevice">当前设备名称</label>
+        <div class="input-inline">
+          <input id="inputDeviceLabel" type="text" maxlength="16" placeholder="Mac / iPhone" />
+          <button id="btnSaveDevice" class="mini-btn" data-i18n="btnSave">保存</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label data-i18n="labelCatName">我的小猫名字</label>
+        <div class="input-inline">
+          <input id="inputCatName" type="text" maxlength="12" placeholder="青团" />
+          <button id="btnSaveCatName" class="mini-btn" data-i18n="btnRename">改名</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnShareQr" class="primary-btn full span-2" data-i18n="btnShareQr">📤 分享二维码</button>
+        <button id="btnSaveQr" class="mini-btn action-half" data-i18n="btnSaveQr">💾 保存图片</button>
+        <button id="btnCopyLink" class="mini-btn action-half" data-i18n="btnCopyLink">📋 复制链接</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/qrcode.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>
