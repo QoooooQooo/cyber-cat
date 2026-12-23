@@ -293,7 +293,7 @@
         L(-10, -5, 6, -5, C_CREAM);
         L(6, -5, 10, 0, mainC);
         // Cute little paws kicked lazily upward in the sunshine
-        const kick = Math.round(Math.sin(t * 2.4 + cx * 0.1));
+        const kick = Math.round(Math.sin(t * 2.4 + x * 0.1));
         L(-6, -5, -7, -9 + kick, C_CREAM);
         L(-2, -5, -2, -9 - kick, C_CREAM);
         L(3, -5, 4, -9 + kick, C_CREAM);
@@ -311,7 +311,7 @@
 
       // Play-fighting paw-swatting pose!
       if (pose === "fight") {
-        const swat = Math.round(Math.sin(t * 16 + cx) * 4);
+        const swat = Math.round(Math.sin(t * 16 + x) * 4);
         const hop = -Math.abs(Math.round(Math.sin(t * 12) * 3));
         // Arched Halloween-cat back
         L(-9, -14 + hop, -1, -18 + hop, mainC);
@@ -1803,6 +1803,109 @@
       gfx.px(x0 + 4, y0 + 2, C_AQUA);
     }
 
+    // Rare Mysterious Visitors: UFO (with tractor beam!), Neon Mouse, & Firefly Swarm!
+    function drawVisitor(v, t) {
+      if (!v) return;
+      if (v.type === "ufo") {
+        const ux = Math.round(24 + v.x * 192);
+        const uy = Math.round(44 + Math.sin(t * 4) * 3);
+        // Tractor beam cone while hovering over cat!
+        if (v.beaming) {
+          for (let row = 0; row < 28; row++) {
+            const u = row / 28;
+            const by = uy + 6 + row * 6;
+            if (by > 228) break;
+            const halfW = Math.round(4 + u * 18);
+            const col = (row + Math.floor(t * 10)) % 2 === 0 ? C_AQUA : C_LEAF;
+            gfx.px(ux - halfW, by, col);
+            gfx.px(ux + halfW, by, col);
+            if (row % 3 === 0) gfx.line(ux - halfW + 2, by, ux + halfW - 2, by, C_DIMBLUE);
+          }
+        }
+        // Neon glass dome
+        gfx.line(ux - 3, uy - 4, ux + 3, uy - 4, C_AQUA);
+        gfx.line(ux - 4, uy - 3, ux + 4, uy - 3, C_SKY);
+        gfx.px(ux - 1, uy - 3, C_WHITE);
+        // Saucer rim + rotating rainbow lights
+        gfx.line(ux - 8, uy - 1, ux + 8, uy - 1, C_LILAC);
+        gfx.line(ux - 9, uy, ux + 9, uy, C_WHITE);
+        gfx.line(ux - 7, uy + 1, ux + 7, uy + 1, C_LAV);
+        const phase = Math.floor(t * 8) % 3;
+        gfx.px(ux - 5, uy, phase === 0 ? C_PINK : C_GOLD);
+        gfx.px(ux, uy, phase === 1 ? C_LEAF : C_AQUA);
+        gfx.px(ux + 5, uy, phase === 2 ? C_GOLD : C_PINK);
+        return;
+      }
+
+      if (v.type === "mouse") {
+        const mx = Math.round(24 + v.x * 192);
+        const my = 227;
+        const d = v.vx >= 0 ? 1 : -1;
+        const wiggle = Math.floor(t * 18) % 2;
+        // Cute glowing neon mouse silhouette!
+        gfx.line(mx - d * 4, my - 1, mx + d * 4, my - 1, C_CREAM);
+        gfx.line(mx - d * 3, my - 2, mx + d * 3, my - 2, C_WHITE);
+        gfx.line(mx - d * 2, my - 3, mx + d * 2, my - 3, C_LILAC);
+        // Pink ear + shiny eye + pink nose
+        gfx.px(mx + d * 2, my - 4, C_PINK);
+        gfx.px(mx + d * 3, my - 2, C_AQUA);
+        gfx.px(mx + d * 5, my - 1, C_PINK);
+        // Wiggly neon tail
+        gfx.line(mx - d * 4, my - 1, mx - d * 9, my - 2 - wiggle, C_PINK);
+        return;
+      }
+
+      if (v.type === "firefly_swarm") {
+        const cx = 24 + v.x * 192;
+        const cy = 115 + Math.sin(t * 1.8) * 28;
+        const cols = [C_GOLD, C_LEAF, C_AQUA, C_PINK, C_WHITE];
+        for (let i = 0; i < 8; i++) {
+          const ang = t * (2.6 + (i % 3) * 0.6) + i * 0.85;
+          const fx = Math.round(cx + Math.cos(ang) * (14 + (i % 3) * 10));
+          const fy = Math.round(cy + Math.sin(ang * 1.4) * (10 + (i % 2) * 8));
+          const c565 = cols[i % cols.length];
+          gfx.px(fx, fy, C_WHITE);
+          if ((Math.floor(t * 6) + i) % 2 === 0) {
+            gfx.px(fx - 1, fy, c565);
+            gfx.px(fx + 1, fy, c565);
+            gfx.px(fx, fy - 1, c565);
+            gfx.px(fx, fy + 1, c565);
+          }
+        }
+      }
+    }
+
+    // Inner-glass pixel condensation fog & cute neon pawprints (wipe with finger/cursor to clean!)
+    function drawGlassSmudges(smudges) {
+      if (!Array.isArray(smudges) || smudges.length === 0) return;
+      for (const sm of smudges) {
+        const sx = Math.round(24 + sm.x * 192);
+        const sy = Math.round(32 + sm.y * 176);
+        if (sm.kind === "paw") {
+          // Cute translucent glowing cyan/pink pixel cat pawprint pressed on the glass!
+          const col = sm.col === 1 ? C_PINK : C_SKY;
+          gfx.line(sx - 2, sy + 1, sx + 2, sy + 1, col);
+          gfx.line(sx - 3, sy + 2, sx + 3, sy + 2, col);
+          gfx.line(sx - 2, sy + 3, sx + 2, sy + 3, col);
+          // 4 tiny toe beans!
+          gfx.px(sx - 4, sy - 1, col);
+          gfx.px(sx - 1, sy - 2, col);
+          gfx.px(sx + 2, sy - 2, col);
+          gfx.px(sx + 4, sy - 1, col);
+        } else {
+          // Delicate stippled pixel frost/condensation fog patch
+          for (let dy = -7; dy <= 7; dy += 2) {
+            for (let dx = -9; dx <= 9; dx += 2) {
+              const dist2 = (dx * dx) / 88 + (dy * dy) / 54;
+              if (dist2 <= 1 && ((dx + dy + sm.seed) & 2) === 0) {
+                gfx.px(sx + dx, sy + dy, dist2 < 0.45 ? C_STEAM : C_DIMBLUE);
+              }
+            }
+          }
+        }
+      }
+    }
+
     // presentCats: array of { id, colorIdx, customSprite, presence, x, y, vx, facing, walkPhase, habit, mood, isBlinking, level }
     function render(ctx, cubeBox, presentCats, sharedProps, dt, t, prismMode, showPrismGuide = false) {
       const clampedDt = Math.min(0.08, dt);
@@ -1884,6 +1987,10 @@
             }
           }
         }
+      }
+
+      if (sharedProps.visitor) {
+        drawVisitor(sharedProps.visitor, t);
       }
 
       // Draw ONLY the real synced cats currently on this screen!
@@ -2058,6 +2165,10 @@
           gfx.px(px, py, p.kind === "anger" ? C_CORAL : C_AQUA);
           gfx.px(px + 1, py, C_WHITE);
         }
+      }
+
+      if (!prismMode && sharedProps.smudges && sharedProps.smudges.length > 0) {
+        drawGlassSmudges(sharedProps.smudges);
       }
 
       const pixelCanvas = gfx.commit();

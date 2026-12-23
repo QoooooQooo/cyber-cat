@@ -42,6 +42,14 @@
       levelUp2: "🎉 第 7 天幼猫期！身体长大了，解锁「📦 霓虹纸箱」",
       levelUp3: "🎉 第 21 天少年猫！解锁头顶「👑 悬浮像素皇冠」",
       levelUp4: "🎉 第 58 天成年大猫！完全长大，解锁「🌈 流光星尘尾迹」",
+      visitorUfo: "🛸 神秘像素 UFO 出现了！快点它赶走别吸走小猫！",
+      visitorUfoShoo: "💥 啪！赶跑了偷吸小猫的 UFO！",
+      visitorMouse: "🐭 一只发光小老鼠偷溜进缸里啦！",
+      visitorMouseCatch: "🐾 抓到像素小老鼠啦！小猫超得意~",
+      visitorFireflies: "✨ 一群彩虹萤火虫飞进玻璃缸啦！",
+      visitorFirefliesTap: "✨ 拍散萤火虫星光雨~",
+      glassFogNotice: "🫧 玻璃上起了点雾气和爪印，用手指擦擦吧~",
+      glassCleanDone: "✨ 玻璃擦得亮晶晶！小猫开心蹭蹭",
       drawTitle: "🎨 分部位画我的小猫（骨骼可动）",
       drawDesc: "按「头 / 身 / 腿 / 尾」分别描摹或涂画，每个部位独立绑定骨骼，支持摇尾巴、踩奶、挠痒、拉屎、蹦迪全部动作。",
       partHead: "🐱 头",
@@ -190,6 +198,14 @@
       levelUp2: "🎉 Day 7 Young Kitty! Growing bigger + unlocked 📦 Cardboard Box",
       levelUp3: "🎉 Day 21 Teen Cat! Unlocked 👑 Floating Pixel Crown",
       levelUp4: "🎉 Day 58 Full-Grown Big Cat! Unlocked 🌈 Prismatic Stardust Aura",
+      visitorUfo: "🛸 A pixel UFO appeared! Tap it before it abducts your cat!",
+      visitorUfoShoo: "💥 Zapped the UFO away!",
+      visitorMouse: "🐭 A neon pixel mouse sneaked in!",
+      visitorMouseCatch: "🐾 Caught the sneaky pixel mouse!",
+      visitorFireflies: "✨ A swarm of rainbow fireflies drifted in!",
+      visitorFirefliesTap: "✨ Sparkly firefly burst~",
+      glassFogNotice: "🫧 Fog & pawprints on the glass — rub to wipe clean!",
+      glassCleanDone: "✨ Glass wiped sparkling clean!",
       drawTitle: "🎨 Draw Rigged Cat (4 Parts)",
       drawDesc: "Draw Head, Body, Legs & Tail on separate tabs — each part rigs to its own 2D bone for wagging tail, kneading, scratching, pooping & dancing!",
       partHead: "🐱 Head",
@@ -338,6 +354,14 @@
       levelUp2: "🎉 7日目・子ねこに成長！「📦 ネオン段ボール」解放",
       levelUp3: "🎉 21日目・わかねこに成長！「👑 浮遊ピクセル王冠」解放",
       levelUp4: "🎉 58日目・完全なおとな猫に成長！「🌈 虹色オーラ」解放",
+      visitorUfo: "🛸 謎のUFO出現！タップして追い払おう！",
+      visitorUfoShoo: "💥 UFOを撃退したよ！",
+      visitorMouse: "🐭 光るピクセルネズミが忍び込んだよ！",
+      visitorMouseCatch: "🐾 ネズミをキャッチ！ねこ大満足〜",
+      visitorFireflies: "✨ 虹色ホタルの群れが迷い込んだよ！",
+      visitorFirefliesTap: "✨ キラキラホタルが舞い散った〜",
+      glassFogNotice: "🫧 ガラスに曇りと肉球跡が！指で拭いてあげてね",
+      glassCleanDone: "✨ ガラスがピカピカになったよ！",
       drawTitle: "🎨 部位別マイねこ画板（骨格可動）",
       drawDesc: "「頭・体・脚・尾」をタブ別に描くと各部位が独立ボーンで動き、しっぽ振り・ふみふみ・ダンスまで全部動きます。",
       partHead: "🐱 頭",
@@ -486,6 +510,14 @@
       levelUp2: "🎉 7일차 꼬마냥 성장! 「📦 네온 종이상자」 잠금 해제",
       levelUp3: "🎉 21일차 청소년냥 성장! 「👑 픽셀 왕관」 잠금 해제",
       levelUp4: "🎉 58일차 어른 고양이 완성! 「🌈 무지개 오라」 잠금 해제",
+      visitorUfo: "🛸 정체불명 픽셀 UFO 출현! 탭해서 쫓아내세요!",
+      visitorUfoShoo: "💥 UFO를 쫓아냈어요!",
+      visitorMouse: "🐭 반짝이는 픽셀 생쥐가 몰래 들어왔어요!",
+      visitorMouseCatch: "🐾 생쥐를 잡았어요! 고양이 뿌듯~",
+      visitorFireflies: "✨ 무지개 반딧불이 떼가 날아왔어요!",
+      visitorFirefliesTap: "✨ 반짝이는 별빛이 흩어졌어요~",
+      glassFogNotice: "🫧 유리에 김과 발자국이 생겼어요! 손가락으로 닦아주세요",
+      glassCleanDone: "✨ 유리가 반짝반짝 깨끗해졌어요!",
       drawTitle: "🎨 부위별 고양이 그리기 (뼈대 연동)",
       drawDesc: "「머리·몸·다리·꼬리」를 탭별로 그리면 각 부위가 독립 관절로 움직여 꼬리 흔들기·꾹꾹이·춤까지 모두 동작합니다.",
       partHead: "🐱 머리",
@@ -934,6 +966,23 @@
     });
   }
 
+  function playWipeSqueak() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(1100, now);
+    osc.frequency.exponentialRampToValueAtTime(1750, now + 0.06);
+    gain.gain.setValueAtTime(0.032, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
   // -----------------------------
   // 3. Automatic Dual-Engine Screen Keep-Awake (Always On)
   // -----------------------------
@@ -1082,10 +1131,15 @@
   const sharedProps = {
     fish: null,
     poops: [], // [{ x, vx, age }]
+    visitor: null, // { type: "ufo"|"mouse"|"firefly_swarm", x, vx, timer, beaming, targetCatId }
+    smudges: [], // [{ x, y, kind: "fog"|"paw", col, seed }]
     laser: { active: false, x: 0.65, y: 0.72, timeout: 0 },
     social: null,
   };
   let socialCooldown = 2.0;
+  let visitorCooldown = 14 + Math.random() * 14;
+  let smudgeTimer = 26 + Math.random() * 14;
+  let lastSmudgeToastAt = 0;
 
   // Real-time phone gravity vector (from accelerometer / gyroscope with orientation compensation)
   const needsIOSMotionPerm =
@@ -1755,6 +1809,107 @@
         if (p.x > 0.92) { p.x = 0.92; p.vx = -Math.abs(p.vx) * 0.25; }
       }
 
+      // Rare Mysterious Visitors + Inner-Glass Fog / Pawprints buildup
+      if (sharedProps.visitor) {
+        const v = sharedProps.visitor;
+        v.timer -= dt;
+        if (v.type === "ufo") {
+          const targetAnim = v.targetCatId ? catAnims.get(v.targetCatId) : null;
+          if (v.timer > 2.2 && targetAnim && targetAnim.presence === "here") {
+            const dx = targetAnim.x - v.x;
+            v.x += Math.sign(dx) * Math.min(Math.abs(dx), 0.36 * dt);
+            v.beaming = Math.abs(dx) < 0.05;
+            if (v.beaming) {
+              // Gently levitate the bewildered cat inside the tractor beam!
+              targetAnim.y = Math.max(-28, targetAnim.y - 36 * dt);
+              targetAnim.vy = 0;
+              targetAnim.tumbleTimer = 0.25;
+            }
+          } else {
+            v.beaming = false;
+            v.x += 0.62 * dt;
+          }
+          if (v.timer <= 0 || v.x > 1.25) {
+            sharedProps.visitor = null;
+            visitorCooldown = 26 + Math.random() * 20;
+          }
+        } else if (v.type === "mouse") {
+          v.x += v.vx * dt;
+          if (v.x < -0.15 || v.x > 1.15 || v.timer <= 0) {
+            sharedProps.visitor = null;
+            visitorCooldown = 24 + Math.random() * 20;
+          }
+        } else if (v.type === "firefly_swarm") {
+          v.x = 0.5 + 0.34 * Math.sin(tSec * 0.75 + v.phase);
+          if (v.timer <= 0) {
+            sharedProps.visitor = null;
+            visitorCooldown = 24 + Math.random() * 20;
+          }
+        }
+      } else {
+        visitorCooldown -= dt;
+        const hereCatsNow = getCatsOnThisDevice();
+        if (
+          visitorCooldown <= 0 &&
+          hereCatsNow.length > 0 &&
+          !sharedProps.laser.active &&
+          !draggingCatId &&
+          !steepTilt
+        ) {
+          const r = Math.random();
+          if (r < 0.34) {
+            sharedProps.visitor = {
+              type: "ufo",
+              x: -0.12,
+              vx: 0.36,
+              timer: 7.5,
+              beaming: false,
+              targetCatId: hereCatsNow[0].id,
+            };
+            playJumpSound();
+            showToast(t("visitorUfo"), 2600);
+          } else if (r < 0.68) {
+            const fromLeft = Math.random() > 0.5;
+            sharedProps.visitor = {
+              type: "mouse",
+              x: fromLeft ? -0.08 : 1.08,
+              vx: fromLeft ? 0.34 : -0.34,
+              timer: 6.0,
+            };
+            showToast(t("visitorMouse"), 2200);
+          } else {
+            sharedProps.visitor = {
+              type: "firefly_swarm",
+              x: 0.5,
+              vx: 0,
+              phase: Math.random() * 6,
+              timer: 7.5,
+            };
+            showToast(t("visitorFireflies"), 2200);
+          }
+        }
+      }
+
+      // Gradually condense tiny pixel fog & pawprints on glass (paused in Prism Mode!)
+      if (!view.prismMode && sharedProps.smudges.length < 5) {
+        const rateMul = view.themeIdx === 1 ? 1.45 : 1.0; // Slightly faster condensation in Cyber Rain!
+        smudgeTimer -= dt * rateMul;
+        if (smudgeTimer <= 0) {
+          smudgeTimer = 28 + Math.random() * 20;
+          sharedProps.smudges.push({
+            x: 0.14 + Math.random() * 0.72,
+            y: 0.16 + Math.random() * 0.62,
+            kind: Math.random() < 0.55 ? "paw" : "fog",
+            col: Math.random() < 0.5 ? 0 : 1,
+            seed: Math.floor(Math.random() * 16),
+          });
+          if (sharedProps.smudges.length === 2 && now - lastSmudgeToastAt > 45000) {
+            lastSmudgeToastAt = now;
+            showToast(t("glassFogNotice"), 2400);
+          }
+        }
+      }
+
       if (socialCooldown > 0) socialCooldown -= dt;
       if (sharedProps.social) {
         const soc = sharedProps.social;
@@ -1908,6 +2063,17 @@
               if (sharedProps.laser.active) {
                 a.habit = "sit";
                 a.targetX = Math.max(0.1, Math.min(0.9, sharedProps.laser.x));
+              } else if (sharedProps.visitor && sharedProps.visitor.type === "mouse") {
+                a.habit = "sit";
+                a.targetX = Math.max(0.08, Math.min(0.92, sharedProps.visitor.x));
+                if (Math.abs(a.x - sharedProps.visitor.x) < 0.065) {
+                  sharedProps.visitor = null;
+                  visitorCooldown = 26 + Math.random() * 18;
+                  a.vy = -175;
+                  playCleanSparkle();
+                  spawnCatParticles(a, "spark", 4);
+                  showToast(t("visitorMouseCatch"), 2200);
+                }
               } else if (sharedProps.fish && !sharedProps.fish.eaten) {
                 a.habit = "sit";
                 a.targetX = sharedProps.fish.x;
@@ -2161,8 +2327,66 @@
     return -1;
   }
 
+  function hitTestVisitor(clientX, clientY) {
+    const v = sharedProps.visitor;
+    if (!v) return false;
+    const x = view.mirrorX ? W - clientX : clientX;
+    const box = getCubeBox();
+    const scale = box.width / 240;
+    const vx = box.left + ((24 + v.x * 192) / 240) * box.width;
+    const vy240 = v.type === "ufo" ? 44 : v.type === "mouse" ? 225 : 115;
+    const vy = box.top + (vy240 / 240) * box.height;
+    return Math.abs(x - vx) / scale <= 28 && Math.abs(clientY - vy) / scale <= 28;
+  }
+
+  function wipeSmudgeAt(clientX, clientY) {
+    if (view.prismMode || sharedProps.smudges.length === 0) return false;
+    const x = view.mirrorX ? W - clientX : clientX;
+    const box = getCubeBox();
+    const scale = box.width / 240;
+    let wiped = false;
+    for (let i = sharedProps.smudges.length - 1; i >= 0; i--) {
+      const sm = sharedProps.smudges[i];
+      const sx = box.left + ((24 + sm.x * 192) / 240) * box.width;
+      const sy = box.top + ((32 + sm.y * 176) / 240) * box.height;
+      if (Math.abs(x - sx) / scale <= 22 && Math.abs(clientY - sy) / scale <= 22) {
+        sharedProps.smudges.splice(i, 1);
+        wiped = true;
+        playWipeSqueak();
+        if (pixelCat) {
+          pixelCat.spawnPixelParticles((24 + sm.x * 192) / 240, (32 + sm.y * 176) / 240, "spark", 3);
+        }
+      }
+    }
+    if (wiped && sharedProps.smudges.length === 0) {
+      playCleanSparkle();
+      interact("pet", "head");
+      showToast(t("glassCleanDone"), 2000);
+    }
+    return wiped;
+  }
+
+  let wipingGlass = false;
+
   canvas.addEventListener("pointerdown", (e) => {
     ensureAudio();
+
+    // Tap a rare mysterious visitor (UFO / Mouse / Firefly Swarm)!
+    if (hitTestVisitor(e.clientX, e.clientY)) {
+      const v = sharedProps.visitor;
+      sharedProps.visitor = null;
+      visitorCooldown = 26 + Math.random() * 18;
+      playCleanSparkle();
+      if (pixelCat) {
+        const vyNorm = v.type === "ufo" ? 0.2 : v.type === "mouse" ? 0.92 : 0.48;
+        pixelCat.spawnPixelParticles((24 + v.x * 192) / 240, vyNorm, "spark", 4);
+      }
+      if (v.type === "ufo") showToast(t("visitorUfoShoo"), 2000);
+      else if (v.type === "mouse") showToast(t("visitorMouseCatch"), 2000);
+      else showToast(t("visitorFirefliesTap"), 1800);
+      interact("play", "head");
+      return;
+    }
 
     // Tap a steaming pixel poop to scoop it clean!
     const poopIdx = hitTestPoop(e.clientX, e.clientY);
@@ -2177,6 +2401,12 @@
       return;
     }
 
+    // Wipe condensation fog / pawprints on the inner glass!
+    if (wipeSmudgeAt(e.clientX, e.clientY)) {
+      wipingGlass = true;
+      return;
+    }
+
     const hit = hitTestAnyCat(e.clientX, e.clientY);
     pointerMoved = false;
     if (hit && !view.laserActive) {
@@ -2186,6 +2416,7 @@
       dragLastX = e.clientX;
       dragVelocityX = 0;
     } else if (getCatsOnThisDevice().length > 0) {
+      wipingGlass = sharedProps.smudges.length > 0;
       const { nx, ny } = getCubeNormCoords(e.clientX, e.clientY);
       sharedProps.laser.active = true;
       sharedProps.laser.x = nx;
@@ -2195,6 +2426,10 @@
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    if (wipingGlass) {
+      wipeSmudgeAt(e.clientX, e.clientY);
+    }
+
     if (view.laserActive && getCatsOnThisDevice().length > 0) {
       const { nx, ny } = getCubeNormCoords(e.clientX, e.clientY);
       sharedProps.laser.active = true;
@@ -2219,6 +2454,7 @@
   });
 
   function onPointerEnd() {
+    wipingGlass = false;
     if (!draggingCatId) return;
     const catId = draggingCatId;
     const a = catAnims.get(catId);
