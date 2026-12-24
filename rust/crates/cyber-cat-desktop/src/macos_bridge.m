@@ -155,6 +155,8 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 - (void)openRoomDialog;
 - (void)toggleClickThrough;
 - (void)toggleSound;
+- (void)updateStatusMenuText;
+- (void)updateStatsMenuText;
 - (void)playWavData:(const uint8_t *)bytes length:(size_t)len;
 - (void)sendWsJson:(NSString *)json;
 @end
@@ -285,6 +287,8 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 
 - (void)rightMouseDown:(NSEvent *)event {
     if (self.contextMenuRef) {
+        [self.appDelegateRef updateStatusMenuText];
+        [self.appDelegateRef updateStatsMenuText];
         [NSMenu popUpContextMenu:self.contextMenuRef withEvent:event forView:self];
     }
 }

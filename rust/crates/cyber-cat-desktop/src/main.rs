@@ -475,6 +475,13 @@ pub extern "C" fn rust_tick_and_render(
     APP.with(|cell| {
         if let Some(app) = cell.borrow_mut().as_mut() {
             roam_exit = app.world.step(dt_ms);
+            if app.world.take_stats_dirty() {
+                save_stats(
+                    app.world.cat.hunger,
+                    app.world.cat.energy,
+                    app.world.cat.affection,
+                );
+            }
             if let Some(snd) = app.world.take_sound() {
                 play_sound_if_enabled(app, snd);
             }

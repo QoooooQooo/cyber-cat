@@ -121,6 +121,39 @@ mod tests {
     }
 
     #[test]
+    fn own_cat_local_stats_survive_stale_room_snapshots_and_update_on_eat() {
+        let mut world = World::new(123);
+        world.set_local_stats(45, 55, 60);
+
+        // First server snapshot binds placeholder id_hash=1 in place without wiping local stats!
+        let stale_snap = [RemoteCatInfo {
+            id_hash: 999999,
+            color_idx: 2,
+            age_days: 3,
+            country: *b"CN",
+            entry_right: 0,
+            is_own: 1,
+            mood_code: 0,
+            hunger: 0,
+            energy: 100,
+            affection: 100,
+        }];
+        world.sync_room_cats(&stale_snap, 2, true);
+        assert_eq!(world.cat.hunger, 45);
+        assert_eq!(world.cat.energy, 55);
+        assert_eq!(world.cat.affection, 60);
+        assert_eq!(world.cat.age_days, 3); // Takes max(local, server)
+
+        // Feed fish right next to cat and let it eat
+        world.feed_fish(Some(world.cat.x_milli));
+        for _ in 0..40 {
+            world.step(40);
+        }
+        assert!(world.cat.hunger < 45, "eating fish should reduce hunger");
+        assert!(world.take_stats_dirty(), "eating fish should flag stats_dirty for disk save");
+    }
+
+    #[test]
     fn all_poses_and_themes_render_without_panic() {
         const ALL_POSES: [CatPose; 18] = [
             CatPose::Sit, CatPose::Walk, CatPose::Zoomies, CatPose::Sleep,

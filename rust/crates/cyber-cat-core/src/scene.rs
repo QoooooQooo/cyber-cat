@@ -174,6 +174,8 @@ pub struct World {
     pub t_ms: u32,
     pub tilt_milli: i32,
     stats_tick_ms: i32,
+    hud_flash_ms: i32,
+    stats_dirty: bool,
     yarn: YarnBall,
     fish: FishTreat,
     poops: [Poop; 3],
@@ -209,6 +211,8 @@ impl World {
             t_ms: 0,
             tilt_milli: 0,
             stats_tick_ms: 0,
+            hud_flash_ms: 0,
+            stats_dirty: false,
             yarn: YarnBall {
                 x_fp: 176 * 16,
                 y_fp: 224 * 16,
@@ -249,6 +253,13 @@ impl World {
     /// Pop the next synthesized sound event triggered by cat actions (pet, eat, scoop, tumble, arrive).
     pub fn take_sound(&mut self) -> Option<SoundKind> {
         self.pending_sound.take()
+    }
+
+    /// Returns true once whenever own cat stats changed so desktop can persist to disk cleanly.
+    pub fn take_stats_dirty(&mut self) -> bool {
+        let d = self.stats_dirty;
+        self.stats_dirty = false;
+        d
     }
 
     pub fn set_local_age_days(&mut self, age_days: u32) {
@@ -326,6 +337,14 @@ impl World {
         self.online_devices = online_devices.max(1);
         self.auto_roam = auto_roam;
 
+        // First-connect seamless adoption: bind placeholder local cat (`id_hash == 1`) in place
+        // to the real server `id_hash` so our cat never flickers or loses local metabolism!
+        if self.slots[0].active && self.slots[0].id_hash == 1 && self.slots[0].is_own {
+            if let Some(own_info) = incoming.iter().find(|c| c.is_own != 0) {
+                self.slots[0].id_hash = own_info.id_hash;
+            }
+        }
+
         // Mark existing slots that are no longer hosted here as inactive
         for slot in &mut self.slots {
             if slot.active {
@@ -340,12 +359,18 @@ impl World {
         for info in incoming.iter().take(MAX_CATS) {
             if let Some(slot) = self.slots.iter_mut().find(|s| s.active && s.id_hash == info.id_hash) {
                 slot.cat.color_idx = (info.color_idx as usize) % 5;
-                slot.cat.age_days = info.age_days.max(1);
-                slot.cat.hunger = info.hunger.min(100);
-                slot.cat.energy = info.energy.min(100);
-                slot.cat.affection = info.affection.min(100);
-                slot.cat.mood = info.mood_code;
                 slot.is_own = info.is_own != 0;
+                if slot.is_own {
+                    // Own cat: keep live local metabolism (hunger/energy/affection) authoritative
+                    // so stale server snapshots never revert your local bars!
+                    slot.cat.age_days = slot.cat.age_days.max(info.age_days.max(1));
+                } else {
+                    slot.cat.age_days = info.age_days.max(1);
+                    slot.cat.hunger = info.hunger.min(100);
+                    slot.cat.energy = info.energy.min(100);
+                    slot.cat.affection = info.affection.min(100);
+                    slot.cat.mood = info.mood_code;
+                }
                 if info.country[0].is_ascii_alphabetic() && info.country[1].is_ascii_alphabetic() {
                     slot.cat.country = info.country;
                     slot.cat.show_flag = true;
@@ -355,13 +380,22 @@ impl World {
                 }
             } else if let Some(empty) = self.slots.iter_mut().find(|s| !s.active) {
                 let from_right = info.entry_right != 0;
-                let mut c = CatState::new();
+                let mut c = if info.is_own != 0 {
+                    // Returning home from another screen: preserve our real local stats!
+                    self.cat
+                } else {
+                    CatState::new()
+                };
                 c.color_idx = (info.color_idx as usize) % 5;
-                c.age_days = info.age_days.max(1);
-                c.hunger = info.hunger.min(100);
-                c.energy = info.energy.min(100);
-                c.affection = info.affection.min(100);
-                c.mood = info.mood_code;
+                if info.is_own != 0 {
+                    c.age_days = c.age_days.max(info.age_days.max(1));
+                } else {
+                    c.age_days = info.age_days.max(1);
+                    c.hunger = info.hunger.min(100);
+                    c.energy = info.energy.min(100);
+                    c.affection = info.affection.min(100);
+                    c.mood = info.mood_code;
+                }
                 c.show_flag = self.cat.show_flag;
                 if info.country[0].is_ascii_alphabetic() && info.country[1].is_ascii_alphabetic() {
                     c.country = info.country;
@@ -424,6 +458,8 @@ impl World {
                         s.cat.affection = self.cat.affection;
                     }
                 }
+                self.hud_flash_ms = 4000;
+                self.stats_dirty = true;
                 self.pending_sound = Some(SoundKind::Scoop);
                 return false;
             }
@@ -457,6 +493,8 @@ impl World {
             let cx = slot.cat.screen_x();
             let cy = slot.cat.screen_y() - 18;
             self.spawn_particles(cx, cy, ParticleKind::Heart, 4);
+            self.hud_flash_ms = 4000;
+            self.stats_dirty = true;
             self.pending_sound = Some(SoundKind::Meow);
             return true;
         }
@@ -479,6 +517,7 @@ impl World {
                 slot.cat.tumble_timer_ms = 0;
             }
         }
+        self.hud_flash_ms = 4500;
         self.pending_sound = Some(SoundKind::Feed);
     }
 
@@ -641,15 +680,18 @@ impl World {
         self.t_ms = self.t_ms.wrapping_add(dt as u32);
         self.tilt_milli = (self.tilt_milli * (1000 - dt * 2).max(0)) / 1000;
 
-        // 1. Update fish falling + natural pet metabolism every 20 seconds
+        // 1. Update HUD flash timer + natural pet metabolism every 45 seconds
+        if self.hud_flash_ms > 0 {
+            self.hud_flash_ms = (self.hud_flash_ms - dt).max(0);
+        }
         self.stats_tick_ms += dt;
-        if self.stats_tick_ms >= 20_000 {
-            self.stats_tick_ms -= 20_000;
+        if self.stats_tick_ms >= 45_000 {
+            self.stats_tick_ms -= 45_000;
             for slot in &mut self.slots {
                 if !slot.active {
                     continue;
                 }
-                // Slowly get hungrier over time
+                // Slowly get hungrier over time (~1% every 45s)
                 slot.cat.hunger = (slot.cat.hunger + 1).min(100);
                 // Sleeping/loafing recovers energy; running/playing spends energy
                 if matches!(slot.cat.pose, CatPose::Sleep | CatPose::Loaf | CatPose::Sunbathe) {
@@ -667,6 +709,7 @@ impl World {
                 );
                 if slot.is_own {
                     self.cat = slot.cat;
+                    self.stats_dirty = true;
                 }
             }
         }
@@ -771,6 +814,11 @@ impl World {
                     slot.cat.affection = (slot.cat.affection + 5).min(100);
                     slot.cat.mood = 1; // happy!
                     slot.cat.digest_timer_ms = self.rng.range(9_000, 16_000);
+                    if slot.is_own {
+                        self.cat = slot.cat;
+                        self.stats_dirty = true;
+                    }
+                    self.hud_flash_ms = 4000;
                     pending_sparks[i] = Some((slot.cat.screen_x(), 210, ParticleKind::Heart, 5));
                     self.pending_sound = Some(SoundKind::Purr);
                 } else {
@@ -1174,8 +1222,8 @@ impl World {
             }
         }
 
-        // 10. Crisp minimalist 3-bar pixel pet status HUD (visible on hover or in OLED Tank mode!)
-        if self.hovered || !self.transparent_mode {
+        // 10. Crisp minimalist 3-bar pixel pet status HUD (visible on hover, after feed/pet, or in OLED Tank mode!)
+        if self.hovered || self.hud_flash_ms > 0 || !self.transparent_mode {
             draw_pixel_stats_hud(
                 gfx,
                 self.cat.satiety(),
