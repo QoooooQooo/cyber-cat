@@ -30,7 +30,7 @@ extern void rust_detect_os_locale(const char *locale_cstr);
 extern uint8_t rust_get_lang(void);
 extern void rust_set_lang(uint8_t lang_code);
 extern const char *rust_get_str(uint8_t str_id);
-extern void rust_save_room_config(const char *room_cstr, const char *room_key_cstr, const char *server_cstr);
+extern void rust_save_room_config(const char *room_cstr, const char *room_key_cstr, const char *device_label_cstr, const char *server_cstr);
 extern void rust_room_sync(const RemoteCatInfoC *cats, size_t len, uint8_t online_devices, uint8_t auto_roam);
 extern void rust_set_cat_sprite(uint64_t id_hash, const uint16_t *pixels, size_t len);
 extern void rust_room_offline(void);
@@ -82,6 +82,7 @@ enum {
     STR_STATS_BARS_FMT = 30,
     STR_MOOD_CURIOUS = 31,
     STR_DIALOG_KEY_PH = 37,
+    STR_DIALOG_DEVICE_PH = 38,
 };
 
 static NSString *T(uint8_t str_id) {
@@ -148,6 +149,7 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @property (nonatomic, assign) BOOL useOsLocale;
 @property (nonatomic, copy) NSString *roomCode;
 @property (nonatomic, copy) NSString *roomKey;
+@property (nonatomic, copy) NSString *deviceLabel;
 @property (nonatomic, copy) NSString *serverUrl;
 @property (nonatomic, copy) NSString *deviceId;
 @property (nonatomic, copy) NSString *sessionToken;
@@ -495,7 +497,8 @@ static NSString *deriveRoomKeyHash32(NSString *roomCode, NSString *passkey) {
     }
     NSString *encodedRoom = [self.roomCode stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"home";
     NSString *encodedDev = [self.deviceId stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"mac";
-    NSString *urlStr = [NSString stringWithFormat:@"%@/ws?room=%@&deviceId=%@&kind=desktop&label=MacDesktop", wsBase, encodedRoom, encodedDev];
+    NSString *encodedLabel = [(self.deviceLabel.length > 0 ? self.deviceLabel : @"Mac") stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"Mac";
+    NSString *urlStr = [NSString stringWithFormat:@"%@/ws?room=%@&deviceId=%@&kind=desktop&label=%@", wsBase, encodedRoom, encodedDev, encodedLabel];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) {
         self.connState = 0;
@@ -900,16 +903,21 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     [alert addButtonWithTitle:T(STR_DIALOG_CONNECT)];
     [alert addButtonWithTitle:T(STR_DIALOG_CANCEL)];
 
-    NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 92)];
-    NSTextField *roomField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 64, 320, 24)];
+    NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 122)];
+    NSTextField *roomField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 94, 320, 24)];
     roomField.stringValue = self.roomCode ?: @"home";
     roomField.placeholderString = T(STR_DIALOG_ROOM_PH);
     [acc addSubview:roomField];
 
-    NSSecureTextField *keyField = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 34, 320, 24)];
+    NSSecureTextField *keyField = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 64, 320, 24)];
     keyField.stringValue = self.roomKey ?: @"";
     keyField.placeholderString = T(STR_DIALOG_KEY_PH);
     [acc addSubview:keyField];
+
+    NSTextField *labelField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 34, 320, 24)];
+    labelField.stringValue = self.deviceLabel ?: @"Mac";
+    labelField.placeholderString = T(STR_DIALOG_DEVICE_PH);
+    [acc addSubview:labelField];
 
     NSTextField *serverField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 4, 320, 24)];
     serverField.stringValue = self.serverUrl ?: @"https://cyber-cat.jackgametest.workers.dev";
@@ -921,21 +929,41 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
 
     NSModalResponse resp = [alert runModal];
     if (resp == NSAlertFirstButtonReturn) {
-        NSString *nextRoom = [roomField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *nextRoom = [[roomField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
         NSString *nextKey = [keyField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *nextLabel = [labelField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *nextServer = [serverField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (nextRoom.length == 0) nextRoom = @"home";
+        if (nextLabel.length == 0) nextLabel = @"Mac";
         if (![nextServer hasPrefix:@"http://"] && ![nextServer hasPrefix:@"https://"]) {
             nextServer = @"https://cyber-cat.jackgametest.workers.dev";
         }
         while ([nextServer hasSuffix:@"/"]) {
             nextServer = [nextServer substringToIndex:nextServer.length - 1];
         }
-        self.roomCode = [nextRoom lowercaseString];
+
+        BOOL needReconnect =
+            ![nextRoom isEqualToString:(self.roomCode ?: @"")] ||
+            ![(nextKey ?: @"") isEqualToString:(self.roomKey ?: @"")] ||
+            ![nextServer isEqualToString:(self.serverUrl ?: @"")];
+        BOOL labelChanged = ![nextLabel isEqualToString:(self.deviceLabel ?: @"")];
+
+        self.roomCode = nextRoom;
         self.roomKey = nextKey ?: @"";
+        self.deviceLabel = nextLabel;
         self.serverUrl = nextServer;
-        rust_save_room_config([self.roomCode UTF8String], [self.roomKey UTF8String], [self.serverUrl UTF8String]);
-        [self connectRoom];
+        rust_save_room_config(
+            [self.roomCode UTF8String],
+            [self.roomKey UTF8String],
+            [self.deviceLabel UTF8String],
+            [self.serverUrl UTF8String]
+        );
+
+        if (needReconnect) {
+            [self connectRoom];
+        } else if (labelChanged && self.connState == 2) {
+            [self sendWsDict:@{ @"type": @"rename_device", @"label": self.deviceLabel }];
+        }
     }
 }
 
@@ -1228,6 +1256,7 @@ void macos_run_cyber_cat_app(
     int32_t use_os_locale,
     const char *room,
     const char *room_key,
+    const char *device_label,
     const char *server,
     const char *device_id,
     const char *session_token
@@ -1239,6 +1268,7 @@ void macos_run_cyber_cat_app(
         delegate.useOsLocale = (use_os_locale != 0);
         delegate.roomCode = room ? [NSString stringWithUTF8String:room] : @"home";
         delegate.roomKey = room_key ? [NSString stringWithUTF8String:room_key] : @"";
+        delegate.deviceLabel = (device_label && device_label[0]) ? [NSString stringWithUTF8String:device_label] : @"Mac";
         delegate.serverUrl = server ? [NSString stringWithUTF8String:server] : @"https://cyber-cat.jackgametest.workers.dev";
         delegate.deviceId = device_id ? [NSString stringWithUTF8String:device_id] : @"mac";
         delegate.sessionToken = session_token ? [NSString stringWithUTF8String:session_token] : @"";
