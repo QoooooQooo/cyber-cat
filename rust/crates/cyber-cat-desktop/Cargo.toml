@@ -1,0 +1,8 @@
+[package]
+name = "cyber-cat-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-low-memory native macOS desktop pet powered by no_std cyber-cat-core"
+
+[dependencies]
+cyber-cat-core = { path = "../cyber-cat-core" }

@@ -1,0 +1,7 @@
+[package]
+name = "cyber-cat-core"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-allocation #![no_std] 240x240 RGB565 Cyber Cat engine shared by Desktop & ESP32"
+
+[dependencies]
