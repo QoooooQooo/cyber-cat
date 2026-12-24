@@ -31,6 +31,7 @@ extern void rust_set_lang(uint8_t lang_code);
 extern const char *rust_get_str(uint8_t str_id);
 extern void rust_save_room_config(const char *room_cstr, const char *server_cstr);
 extern void rust_room_sync(const RemoteCatInfoC *cats, size_t len, uint8_t online_devices, uint8_t auto_roam);
+extern void rust_set_cat_sprite(uint64_t id_hash, const uint16_t *pixels, size_t len);
 extern void rust_room_offline(void);
 extern void rust_save_window_pos(double x, double y);
 extern int32_t rust_load_window_pos(double *out_x, double *out_y);
@@ -152,6 +153,8 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @property (nonatomic, assign) uint64_t wsGen;
 @property (nonatomic, assign) BOOL clickThrough;
 @property (nonatomic, strong) NSSound *activeSound;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *spriteRevMap;
+@property (nonatomic, strong) NSMutableSet<NSString *> *pendingSpriteReqs;
 - (void)openRoomDialog;
 - (void)toggleClickThrough;
 - (void)toggleSound;
@@ -563,6 +566,190 @@ didOpenWithProtocol:(NSString *)protocol {
     }];
 }
 
+static inline uint16_t rgba_to_rgb565_nonzero(uint8_t r, uint8_t g, uint8_t b) {
+    uint16_t c = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+    return c == 0 ? 0x0841 : c; // Keep painted dark strokes visible (0x0000 = transparent)
+}
+
+/// Decode a web hand-drawn custom cat (`data:image/png;base64,...`, 4-part RIG_MAGIC atlas OR legacy 256x256)
+/// into a crisp bottom-aligned 48x48 RGB565 buffer (zero external crates, exact hand-drawn colors!).
+static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 * 48]) {
+    if (![dataUrl isKindOfClass:[NSString class]]) return NO;
+    NSRange comma = [dataUrl rangeOfString:@","];
+    if (comma.location == NSNotFound) return NO;
+    NSString *b64 = [dataUrl substringFromIndex:comma.location + 1];
+    NSData *imgBytes = [[NSData alloc] initWithBase64EncodedString:b64 options:NSDataBase64DecodingIgnoreUnknownCharacters];
+    if (!imgBytes || imgBytes.length < 24) return NO;
+
+    NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:imgBytes];
+    if (!rep) {
+        NSImage *nsImg = [[NSImage alloc] initWithData:imgBytes];
+        if (!nsImg) return NO;
+        CGImageRef cgTmp = [nsImg CGImageForProposedRect:NULL context:nil hints:nil];
+        if (!cgTmp) return NO;
+        rep = [[NSBitmapImageRep alloc] initWithCGImage:cgTmp];
+    }
+    CGImageRef cgImg = [rep CGImage];
+    if (!cgImg) return NO;
+
+    // 1. Render decoded PNG into a 256x256 straight-alpha-friendly RGBA buffer
+    const int A = 256;
+    uint8_t *atlas = (uint8_t *)calloc((size_t)A * (size_t)A * 4, 1);
+    if (!atlas) return NO;
+
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        atlas, A, A, 8, A * 4, cs,
+        kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast
+    );
+    CGColorSpaceRelease(cs);
+    if (!ctx) {
+        free(atlas);
+        return NO;
+    }
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, A, A), cgImg);
+    CGContextRelease(ctx);
+
+    // 2. Detect 4-pixel RIG_MAGIC header at (0..3, 0): [87,255,255], [255,94,247], [255,228,36], [87,238,82]
+    static const uint8_t kMagic[4][3] = {
+        {87, 255, 255},
+        {255, 94, 247},
+        {255, 228, 36},
+        {87, 238, 82},
+    };
+    BOOL isRig4 = YES;
+    for (int i = 0; i < 4; i++) {
+        const uint8_t *p = &atlas[i * 4];
+        if (p[3] < 220 ||
+            abs((int)p[0] - (int)kMagic[i][0]) > 8 ||
+            abs((int)p[1] - (int)kMagic[i][1]) > 8 ||
+            abs((int)p[2] - (int)kMagic[i][2]) > 8) {
+            isRig4 = NO;
+            break;
+        }
+    }
+
+    int srcW = A, srcH = A;
+    uint8_t *src = atlas;
+    uint8_t *comp128 = NULL;
+
+    if (isRig4) {
+        // Clear the 4 magic pixels so they never appear on the cat!
+        for (int i = 0; i < 4; i++) {
+            memset(&atlas[i * 4], 0, 4);
+        }
+
+        // Auto-detect facing direction from Head (128,0) vs Body (0,0) centroid!
+        double bodySumX = 0, bodyCnt = 0, headSumX = 0, headCnt = 0;
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                if (atlas[(y * A + x) * 4 + 3] > 32) { bodySumX += x; bodyCnt += 1; }
+                if (atlas[(y * A + (128 + x)) * 4 + 3] > 32) { headSumX += x; headCnt += 1; }
+            }
+        }
+        BOOL flipH = (bodyCnt > 0 && headCnt > 0 && (headSumX / headCnt) < (bodySumX / bodyCnt) - 4.0);
+
+        // Composite 4 layers in painter order: tail (0,128) -> legs (128,128) -> body (0,0) -> head (128,0)
+        comp128 = (uint8_t *)calloc(128 * 128 * 4, 1);
+        if (!comp128) {
+            free(atlas);
+            return NO;
+        }
+        const int quads[4][2] = { {0, 128}, {128, 128}, {0, 0}, {128, 0} };
+        for (int q = 0; q < 4; q++) {
+            int qx = quads[q][0], qy = quads[q][1];
+            for (int y = 0; y < 128; y++) {
+                for (int x = 0; x < 128; x++) {
+                    const uint8_t *sp = &atlas[((qy + y) * A + (qx + x)) * 4];
+                    uint8_t sa = sp[3];
+                    if (sa < 24) continue;
+                    int dx = flipH ? (127 - x) : x;
+                    uint8_t *dp = &comp128[(y * 128 + dx) * 4];
+                    // Alpha-over blend (premultiplied)
+                    uint32_t inv = 255 - sa;
+                    dp[0] = (uint8_t)MIN(255, (int)sp[0] + ((int)dp[0] * (int)inv) / 255);
+                    dp[1] = (uint8_t)MIN(255, (int)sp[1] + ((int)dp[1] * (int)inv) / 255);
+                    dp[2] = (uint8_t)MIN(255, (int)sp[2] + ((int)dp[2] * (int)inv) / 255);
+                    dp[3] = (uint8_t)MIN(255, (int)sa + ((int)dp[3] * (int)inv) / 255);
+                }
+            }
+        }
+        src = comp128;
+        srcW = 128;
+        srcH = 128;
+    }
+
+    // 3. Crop tightly to opaque ink bounding box
+    int minX = srcW, maxX = -1, minY = srcH, maxY = -1;
+    for (int y = 0; y < srcH; y++) {
+        for (int x = 0; x < srcW; x++) {
+            if (src[(y * srcW + x) * 4 + 3] > 32) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+
+    if (maxX < minX || maxY < minY) {
+        free(comp128);
+        free(atlas);
+        return NO;
+    }
+
+    // 4. Aspect-fit bottom-aligned into 48x48 RGB565 (preserving every hand-drawn color!)
+    memset(outRgb565, 0, sizeof(uint16_t) * 48 * 48);
+    int bw = maxX - minX + 1;
+    int bh = maxY - minY + 1;
+    double scale = MIN(46.0 / (double)bw, 46.0 / (double)bh);
+    int dstW = MAX(1, (int)llround(bw * scale));
+    int dstH = MAX(1, (int)llround(bh * scale));
+    int offX = (48 - dstW) / 2;
+    int offY = 48 - dstH; // Bottom-aligned so paws touch the floor cleanly!
+
+    for (int dy = 0; dy < dstH; dy++) {
+        int sy = minY + (int)((double)dy / scale);
+        if (sy > maxY) sy = maxY;
+        for (int dx = 0; dx < dstW; dx++) {
+            int sx = minX + (int)((double)dx / scale);
+            if (sx > maxX) sx = maxX;
+            const uint8_t *p = &src[(sy * srcW + sx) * 4];
+            uint8_t a = p[3];
+            if (a >= 48) {
+                // Un-premultiply RGB so colors stay vivid and true!
+                uint8_t r = (a < 255) ? (uint8_t)MIN(255, ((int)p[0] * 255) / (int)a) : p[0];
+                uint8_t g = (a < 255) ? (uint8_t)MIN(255, ((int)p[1] * 255) / (int)a) : p[1];
+                uint8_t b = (a < 255) ? (uint8_t)MIN(255, ((int)p[2] * 255) / (int)a) : p[2];
+                outRgb565[(offY + dy) * 48 + (offX + dx)] = rgba_to_rgb565_nonzero(r, g, b);
+            }
+        }
+    }
+
+    free(comp128);
+    free(atlas);
+    return YES;
+}
+
+- (void)applySpriteForCatId:(NSString *)catId rev:(NSInteger)rev dataUrl:(id)rawSprite {
+    if (![catId isKindOfClass:[NSString class]] || catId.length == 0) return;
+    uint64_t h = fnv1a_hash([catId UTF8String]);
+    [self.pendingSpriteReqs removeObject:catId];
+    self.spriteRevMap[catId] = @(rev);
+
+    if ([rawSprite isKindOfClass:[NSString class]] && [(NSString *)rawSprite hasPrefix:@"data:image/"]) {
+        uint16_t pixels[48 * 48];
+        if (decodeCustomSpriteDataUrl((NSString *)rawSprite, pixels)) {
+            fprintf(stderr, "[ws] custom sprite decoded cat=%s rev=%ld\n", [catId UTF8String], (long)rev);
+            fflush(stderr);
+            rust_set_cat_sprite(h, pixels, 48 * 48);
+            return;
+        }
+    }
+    rust_set_cat_sprite(h, NULL, 0);
+}
+
 - (void)handleWsMessage:(NSString *)text {
     NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
     if (!data) return;
@@ -572,6 +759,13 @@ didOpenWithProtocol:(NSString *)protocol {
     NSDictionary *dict = (NSDictionary *)obj;
     NSString *type = dict[@"type"];
     if (![type isKindOfClass:[NSString class]]) return;
+
+    if ([type isEqualToString:@"sprite_update"]) {
+        NSString *cid = [dict[@"catId"] isKindOfClass:[NSString class]] ? dict[@"catId"] : @"";
+        NSInteger rev = [dict[@"spriteRev"] respondsToSelector:@selector(integerValue)] ? [dict[@"spriteRev"] integerValue] : 0;
+        [self applySpriteForCatId:cid rev:rev dataUrl:dict[@"customSprite"]];
+        return;
+    }
 
     if ([type isEqualToString:@"snapshot"] || [type isEqualToString:@"transfer"]) {
         self.connState = 2;
@@ -589,12 +783,37 @@ didOpenWithProtocol:(NSString *)protocol {
         size_t count = 0;
 
         for (id item in cats) {
-            if (count >= 6 || ![item isKindOfClass:[NSDictionary class]]) continue;
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
             NSDictionary *c = (NSDictionary *)item;
+            NSString *cid = [c[@"id"] isKindOfClass:[NSString class]] ? c[@"id"] : @"cat";
+            NSInteger rev = [c[@"spriteRev"] respondsToSelector:@selector(integerValue)] ? [c[@"spriteRev"] integerValue] : 0;
+            BOOL hasSprite = [c[@"hasSprite"] respondsToSelector:@selector(boolValue)] ? [c[@"hasSprite"] boolValue] : NO;
+            id inlineSprite = c[@"customSprite"];
+
+            // Sync custom hand-drawn PNG sprites for ALL cats in the room (so visiting phone cats look 100% authentic!)
+            if ([inlineSprite isKindOfClass:[NSString class]] && [(NSString *)inlineSprite hasPrefix:@"data:image/"]) {
+                NSNumber *cachedRev = self.spriteRevMap[cid];
+                if (!cachedRev || cachedRev.integerValue < rev || cachedRev.integerValue == 0) {
+                    [self applySpriteForCatId:cid rev:MAX(rev, 1) dataUrl:inlineSprite];
+                }
+            } else if (hasSprite) {
+                NSNumber *cachedRev = self.spriteRevMap[cid];
+                if ((!cachedRev || cachedRev.integerValue < rev) && ![self.pendingSpriteReqs containsObject:cid]) {
+                    [self.pendingSpriteReqs addObject:cid];
+                    NSString *reqJson = [NSString stringWithFormat:@"{\"type\":\"get_sprite\",\"catId\":\"%@\"}", cid];
+                    [self sendWsJson:reqJson];
+                }
+            } else {
+                if (self.spriteRevMap[cid] != nil) {
+                    [self.spriteRevMap removeObjectForKey:cid];
+                    rust_set_cat_sprite(fnv1a_hash([cid UTF8String]), NULL, 0);
+                }
+            }
+
+            if (count >= 6) continue;
             NSString *hostId = [c[@"hostDeviceId"] isKindOfClass:[NSString class]] ? c[@"hostDeviceId"] : @"";
             if (![hostId isEqualToString:self.deviceId]) continue;
 
-            NSString *cid = [c[@"id"] isKindOfClass:[NSString class]] ? c[@"id"] : @"cat";
             NSString *ownerId = [c[@"ownerDeviceId"] isKindOfClass:[NSString class]] ? c[@"ownerDeviceId"] : @"";
             NSString *country = [c[@"country"] isKindOfClass:[NSString class]] ? c[@"country"] : @"";
             NSString *entryEdge = [c[@"entryEdge"] isKindOfClass:[NSString class]] ? c[@"entryEdge"] : @"left";
@@ -677,6 +896,8 @@ didOpenWithProtocol:(NSString *)protocol {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     gDelegate = self;
+    self.spriteRevMap = [NSMutableDictionary dictionary];
+    self.pendingSpriteReqs = [NSMutableSet set];
 
     if (self.useOsLocale) {
         NSArray<NSString *> *langs = [NSLocale preferredLanguages];

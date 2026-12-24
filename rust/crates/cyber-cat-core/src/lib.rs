@@ -20,7 +20,7 @@ pub use audio::SoundKind;
 pub use cat::{CatColorway, CatPose, CatState, CAT_PALETTES};
 pub use gfx::{rgb565_to_rgba_premul, Canvas240, FullFrameBuffer, StripFrameBuffer, SIZE};
 pub use i18n::{Lang, StrId};
-pub use scene::{RemoteCatInfo, Theme, VisitorKind, World, MAX_CATS};
+pub use scene::{RemoteCatInfo, Theme, VisitorKind, World, CUSTOM_SPRITE_DIM, CUSTOM_SPRITE_LEN, MAX_CATS};
 
 /// High-saturation OLED jewel neon RGB565 palette (identical to web & ESP32 target).
 pub mod colors {
@@ -151,6 +151,19 @@ mod tests {
         }
         assert!(world.cat.hunger < 45, "eating fish should reduce hunger");
         assert!(world.take_stats_dirty(), "eating fish should flag stats_dirty for disk save");
+
+        // Custom 48x48 RGB565 sprite renders cleanly onto FullFrameBuffer
+        let mut spr = [0u16; CUSTOM_SPRITE_LEN];
+        for y in 16..44 {
+            for x in 12..36 {
+                spr[y * CUSTOM_SPRITE_DIM + x] = colors::CORAL;
+            }
+        }
+        world.set_custom_sprite(999999, Some(&spr));
+        let mut fb = FullFrameBuffer::new();
+        fb.clear();
+        world.render(&mut fb);
+        assert!(fb.pixels.iter().any(|&p| p == colors::CORAL));
     }
 
     #[test]

@@ -1,4 +1,7 @@
-use cyber_cat_core::{audio, i18n, FullFrameBuffer, Lang, RemoteCatInfo, SoundKind, StrId, World, SIZE};
+use cyber_cat_core::{
+    audio, i18n, FullFrameBuffer, Lang, RemoteCatInfo, SoundKind, StrId, World, CUSTOM_SPRITE_LEN,
+    SIZE,
+};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::fs;
@@ -451,6 +454,22 @@ pub extern "C" fn rust_room_sync(
         if let Some(app) = cell.borrow_mut().as_mut() {
             app.world
                 .sync_room_cats(slice, online_devices, auto_roam != 0);
+        }
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn rust_set_cat_sprite(id_hash: u64, pixels_ptr: *const u16, len: usize) {
+    APP.with(|cell| {
+        if let Some(app) = cell.borrow_mut().as_mut() {
+            if pixels_ptr.is_null() || len != CUSTOM_SPRITE_LEN {
+                app.world.set_custom_sprite(id_hash, None);
+            } else {
+                let slice = unsafe { std::slice::from_raw_parts(pixels_ptr, CUSTOM_SPRITE_LEN) };
+                if let Ok(arr) = <&[u16; CUSTOM_SPRITE_LEN]>::try_from(slice) {
+                    app.world.set_custom_sprite(id_hash, Some(arr));
+                }
+            }
         }
     });
 }

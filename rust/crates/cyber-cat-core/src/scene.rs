@@ -4,6 +4,24 @@ use crate::colors;
 use crate::gfx::{cos_i32, draw_pixel_flag, sin_i32, Canvas240, Rng32};
 
 pub const MAX_CATS: usize = 6;
+pub const CUSTOM_SPRITE_DIM: usize = 48;
+pub const CUSTOM_SPRITE_LEN: usize = CUSTOM_SPRITE_DIM * CUSTOM_SPRITE_DIM;
+const MAX_CUSTOM_SPRITES: usize = 4;
+
+#[derive(Clone, Copy)]
+struct CustomSpriteSlot {
+    active: bool,
+    id_hash: u64,
+    pixels: [u16; CUSTOM_SPRITE_LEN],
+}
+
+impl CustomSpriteSlot {
+    const EMPTY: Self = Self {
+        active: false,
+        id_hash: 0,
+        pixels: [0; CUSTOM_SPRITE_LEN],
+    };
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme {
@@ -165,6 +183,7 @@ struct SocialEncounter {
 pub struct World {
     pub cat: CatState, // Primary local cat (always kept in sync with slots[0] when offline/solo)
     slots: [CatSlot; MAX_CATS],
+    custom_sprites: [CustomSpriteSlot; MAX_CUSTOM_SPRITES],
     pub room_connected: bool,
     pub online_devices: u8,
     pub auto_roam: bool,
@@ -202,6 +221,7 @@ impl World {
         Self {
             cat: CatState::new(),
             slots,
+            custom_sprites: [CustomSpriteSlot::EMPTY; MAX_CUSTOM_SPRITES],
             room_connected: false,
             online_devices: 1,
             auto_roam: true,
@@ -260,6 +280,40 @@ impl World {
         let d = self.stats_dirty;
         self.stats_dirty = false;
         d
+    }
+
+    /// Attach or clear a 48x48 RGB565 full-color custom hand-drawn sprite for `id_hash`
+    /// (`0x0000` = transparent). Only 4.6 KB per cat, `#![no_std]` zero-heap!
+    pub fn set_custom_sprite(&mut self, id_hash: u64, rgb565: Option<&[u16; CUSTOM_SPRITE_LEN]>) {
+        if let Some(data) = rgb565 {
+            if let Some(slot) = self.custom_sprites.iter_mut().find(|s| s.active && s.id_hash == id_hash) {
+                slot.pixels.copy_from_slice(data);
+                return;
+            }
+            if let Some(empty) = self.custom_sprites.iter_mut().find(|s| !s.active) {
+                empty.active = true;
+                empty.id_hash = id_hash;
+                empty.pixels.copy_from_slice(data);
+                return;
+            }
+            // Evict slot 0 if all 4 slots are occupied
+            self.custom_sprites[0].active = true;
+            self.custom_sprites[0].id_hash = id_hash;
+            self.custom_sprites[0].pixels.copy_from_slice(data);
+        } else {
+            for slot in &mut self.custom_sprites {
+                if slot.active && slot.id_hash == id_hash {
+                    slot.active = false;
+                }
+            }
+        }
+    }
+
+    fn find_custom_sprite(&self, id_hash: u64) -> Option<&[u16; CUSTOM_SPRITE_LEN]> {
+        self.custom_sprites
+            .iter()
+            .find(|s| s.active && s.id_hash == id_hash)
+            .map(|s| &s.pixels)
     }
 
     pub fn set_local_age_days(&mut self, age_days: u32) {
@@ -1156,7 +1210,11 @@ impl World {
                 continue;
             }
             any_cat = true;
-            draw_wire_cat(gfx, &slot.cat, t_ms);
+            if let Some(spr) = self.find_custom_sprite(slot.id_hash) {
+                draw_custom_rgb565_cat(gfx, &slot.cat, spr, t_ms);
+            } else {
+                draw_wire_cat(gfx, &slot.cat, t_ms);
+            }
 
             let cx = slot.cat.screen_x();
             let cy = slot.cat.screen_y();
@@ -1637,6 +1695,134 @@ fn draw_micro_bar<C: Canvas240>(gfx: &mut C, x: i32, y: i32, width: i32, pct: u8
     let filled = ((width - 2) * (pct.min(100) as i32)) / 100;
     if filled > 0 {
         gfx.line(x + 1, y, x + filled, y, fill);
+    }
+}
+
+fn draw_custom_rgb565_cat<C: Canvas240>(
+    gfx: &mut C,
+    cat: &CatState,
+    pixels: &[u16; CUSTOM_SPRITE_LEN],
+    t_ms: u32,
+) {
+    let cx = cat.screen_x();
+    let cy = cat.screen_y();
+    let dir = if cat.facing >= 0 { 1 } else { -1 };
+    let t = t_ms as i32;
+
+    // Continuous 58-day physical growth scale (0.64x -> 1.12x) mapped onto ~34x34 base canvas box
+    let g = cat.growth_permille();
+    let mut draw_w = (36 * g) / 1000;
+    let mut draw_h = (36 * g) / 1000;
+    if draw_w < 16 { draw_w = 16; }
+    if draw_h < 16 { draw_h = 16; }
+
+    let is_walk = matches!(cat.pose, CatPose::Walk | CatPose::Zoomies);
+    let is_sleep = cat.pose == CatPose::Sleep;
+    let is_loaf = cat.pose == CatPose::Loaf;
+    let is_sunbathe = cat.pose == CatPose::Sunbathe;
+    let is_tumble = cat.pose == CatPose::Tumble;
+    let is_dance = cat.pose == CatPose::Dance;
+    let is_fight = cat.pose == CatPose::Fight;
+    let is_squat = matches!(cat.pose, CatPose::PoopSquat | CatPose::Wiggle);
+
+    // Expressive pose squash/stretch & bounce (pure integer, zero float!)
+    let mut hop_y = 0i32;
+    let mut sway_x = 0i32;
+    let mut flip_v = false;
+
+    if is_walk {
+        let amp = if cat.pose == CatPose::Zoomies { 4 } else { 2 };
+        hop_y = -((sin_i32(cat.walk_phase_mrad).abs() * amp) / 1000);
+    } else if is_sleep {
+        draw_h = (draw_h * 72) / 100;
+        draw_w = (draw_w * 106) / 100;
+    } else if is_loaf {
+        draw_h = (draw_h * 86) / 100;
+    } else if is_sunbathe {
+        flip_v = true;
+    } else if is_tumble {
+        let spin = (t_ms / 80) % 4;
+        flip_v = spin == 1 || spin == 2;
+        hop_y = -3;
+    } else if is_dance {
+        hop_y = -((sin_i32(t * 10).abs() * 4) / 1000);
+        sway_x = (sin_i32(t * 10) * 2) / 1000;
+    } else if is_fight {
+        hop_y = -((sin_i32(t * 12).abs() * 4) / 1000);
+    } else if is_squat {
+        sway_x = (sin_i32(t * 22) * 2) / 1000;
+        draw_h = (draw_h * 90) / 100;
+    } else if cat.pose == CatPose::Purr || cat.pose == CatPose::Knead {
+        hop_y = -((sin_i32(t * 6).abs() * 2) / 1000);
+    } else if cat.pose == CatPose::Stretch {
+        draw_w = (draw_w * 112) / 100;
+        draw_h = (draw_h * 88) / 100;
+    }
+
+    let half_w = draw_w / 2;
+    let base_y = cy + hop_y;
+    let dim = CUSTOM_SPRITE_DIM as i32;
+
+    // Subtle leg-stride horizontal shear on bottom 30% when walking + tail/head gentle sway!
+    let leg_shear = if is_walk {
+        (sin_i32(cat.walk_phase_mrad) * 3) / 1000
+    } else {
+        0
+    };
+    let top_sway = if cat.pose == CatPose::Purr {
+        (sin_i32(t * 5) * 2) / 1000
+    } else if is_dance {
+        sway_x
+    } else {
+        0
+    };
+
+    for dy in 0..draw_h {
+        let sy = if flip_v {
+            dim - 1 - ((dy * dim) / draw_h)
+        } else {
+            (dy * dim) / draw_h
+        };
+        let row_off = (sy as usize) * CUSTOM_SPRITE_DIM;
+        let row_shear = if dy > (draw_h * 7) / 10 {
+            leg_shear
+        } else if dy < (draw_h * 4) / 10 {
+            top_sway
+        } else {
+            0
+        };
+        let out_y = base_y - draw_h + dy;
+
+        for dx in 0..draw_w {
+            let sx = if dir >= 0 {
+                (dx * dim) / draw_w
+            } else {
+                dim - 1 - ((dx * dim) / draw_w)
+            };
+            let c565 = pixels[row_off + (sx as usize)];
+            if c565 != 0 {
+                let out_x = cx - half_w + dx + sway_x + row_shear * dir;
+                gfx.px(out_x, out_y, c565);
+            }
+        }
+    }
+
+    // Crisp micro-VFX matching wireframe poses (Zzz / speed streaks / dizzy stars)
+    if is_sleep && (t_ms / 550) % 2 == 0 {
+        let rise = ((t_ms / 240) % 7) as i32;
+        let zx = cx + dir * 10;
+        let zy = base_y - draw_h - 4 - rise;
+        gfx.line(zx, zy, zx + 3, zy, colors::LILAC);
+        gfx.line(zx + 3, zy, zx, zy + 3, colors::LILAC);
+        gfx.line(zx, zy + 3, zx + 3, zy + 3, colors::LILAC);
+    } else if cat.pose == CatPose::Zoomies {
+        gfx.line(cx - dir * (half_w + 2), base_y - 12, cx - dir * (half_w + 9), base_y - 12, colors::AQUA);
+        gfx.line(cx - dir * (half_w + 1), base_y - 6, cx - dir * (half_w + 7), base_y - 6, colors::PINK);
+    } else if is_tumble {
+        let ox = (6 * cos_i32(t * 14)) / 1000;
+        let oy = (2 * sin_i32(t * 14)) / 1000;
+        gfx.px(cx + ox, base_y - draw_h - 3 + oy, colors::GOLD);
+        gfx.px(cx - ox, base_y - draw_h - 3 - oy, colors::AQUA);
     }
 }
 
