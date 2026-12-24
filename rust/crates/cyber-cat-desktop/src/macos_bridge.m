@@ -496,9 +496,10 @@ static NSString *deriveRoomKeyHash32(NSString *roomCode, NSString *passkey) {
         wsBase = [@"ws://" stringByAppendingString:[base substringFromIndex:7]];
     }
     NSString *encodedRoom = [self.roomCode stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"home";
-    NSString *encodedDev = [self.deviceId stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"mac";
-    NSString *encodedLabel = [(self.deviceLabel.length > 0 ? self.deviceLabel : @"Mac") stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"Mac";
-    NSString *urlStr = [NSString stringWithFormat:@"%@/ws?room=%@&deviceId=%@&kind=desktop&label=%@", wsBase, encodedRoom, encodedDev, encodedLabel];
+    NSString *encodedDev = [self.deviceId stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"node";
+    NSString *encodedLabel = [(self.deviceLabel.length > 0 ? self.deviceLabel : @"Spot") stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: @"Spot";
+    // Privacy: omit device `kind` so hardware/OS type is never exposed on the wire!
+    NSString *urlStr = [NSString stringWithFormat:@"%@/ws?room=%@&deviceId=%@&label=%@", wsBase, encodedRoom, encodedDev, encodedLabel];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) {
         self.connState = 0;
@@ -915,7 +916,7 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     [acc addSubview:keyField];
 
     NSTextField *labelField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 34, 320, 24)];
-    labelField.stringValue = self.deviceLabel ?: @"Mac";
+    labelField.stringValue = self.deviceLabel ?: @"Spot";
     labelField.placeholderString = T(STR_DIALOG_DEVICE_PH);
     [acc addSubview:labelField];
 
@@ -934,7 +935,7 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
         NSString *nextLabel = [labelField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *nextServer = [serverField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (nextRoom.length == 0) nextRoom = @"home";
-        if (nextLabel.length == 0) nextLabel = @"Mac";
+        if (nextLabel.length == 0) nextLabel = @"Spot";
         if (![nextServer hasPrefix:@"http://"] && ![nextServer hasPrefix:@"https://"]) {
             nextServer = @"https://cyber-cat.jackgametest.workers.dev";
         }
@@ -1268,7 +1269,7 @@ void macos_run_cyber_cat_app(
         delegate.useOsLocale = (use_os_locale != 0);
         delegate.roomCode = room ? [NSString stringWithUTF8String:room] : @"home";
         delegate.roomKey = room_key ? [NSString stringWithUTF8String:room_key] : @"";
-        delegate.deviceLabel = (device_label && device_label[0]) ? [NSString stringWithUTF8String:device_label] : @"Mac";
+        delegate.deviceLabel = (device_label && device_label[0]) ? [NSString stringWithUTF8String:device_label] : @"Spot";
         delegate.serverUrl = server ? [NSString stringWithUTF8String:server] : @"https://cyber-cat.jackgametest.workers.dev";
         delegate.deviceId = device_id ? [NSString stringWithUTF8String:device_id] : @"mac";
         delegate.sessionToken = session_token ? [NSString stringWithUTF8String:session_token] : @"";

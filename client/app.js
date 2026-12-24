@@ -745,9 +745,8 @@
   const sessionToken = getOrCreate("cybercat_session_token", randomHexToken);
 
   let deviceLabel = getOrCreate("cybercat_device_label", () => {
-    if (/iPhone/i.test(navigator.userAgent)) return "iPhone";
-    if (/Macintosh/i.test(navigator.userAgent)) return t("defaultDeviceMac");
-    return isMobile ? t("defaultDeviceMobile") : t("defaultDeviceDesktop");
+    // Neutral anonymous default name (never fingerprint or leak OS / hardware model!)
+    return `Spot-${deviceId.slice(-4).toUpperCase()}`;
   });
 
   function generateRoomCode() {
@@ -1191,7 +1190,7 @@
         personality: "好奇探索型",
       },
     ],
-    devices: [{ id: deviceId, kind: deviceKind, label: deviceLabel, country: "" }],
+    devices: [{ id: deviceId, label: deviceLabel, country: "" }],
   };
 
   const catAnims = new Map();
@@ -1453,11 +1452,11 @@
     }
 
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    // Send private sessionToken & optional SHA-256 room passkey via Sec-WebSocket-Protocol (never in URL logs!)
+    // Send private sessionToken & optional SHA-256 room passkey via Sec-WebSocket-Protocol (never leak device kind!)
     const wsUrl =
       `${proto}//${window.location.host}/ws?room=${encodeURIComponent(roomCode)}` +
       `&deviceId=${encodeURIComponent(deviceId)}` +
-      `&kind=${deviceKind}&label=${encodeURIComponent(deviceLabel)}`;
+      `&label=${encodeURIComponent(deviceLabel)}`;
 
     const dot = document.getElementById("connDot");
     dot.className = "dot offline";
@@ -1674,7 +1673,7 @@
       if (Math.random() < 0.45) {
         const chosen = candidates[Math.floor(Math.random() * candidates.length)];
         const target = others[Math.floor(Math.random() * others.length)];
-        const exitEdge = target.kind === "mobile" ? "right" : "left";
+        const exitEdge = Math.random() < 0.5 ? "right" : "left";
         triggerTransfer(chosen.id, target.id, exitEdge, "auto");
       }
     }, 18000);
@@ -1750,7 +1749,7 @@
     if (hereCats.length === 0) {
       awayOverlay.classList.remove("hidden");
       const host = myCat ? roomState.devices.find((d) => d.id === myCat.hostDeviceId) : null;
-      const hostName = host ? `${host.kind === "mobile" ? "📱" : "💻"} ${host.label}` : t("friendDevice");
+      const hostName = host ? host.label : t("friendDevice");
       document.getElementById("awayTitle").textContent = t("awayTitleTo", { host: hostName });
     } else {
       awayOverlay.classList.add("hidden");
@@ -2813,7 +2812,7 @@
       const here = getCatsOnThisDevice();
       if (others.length > 0 && here.length > 0) {
         lastVoiceCmdAt = now;
-        triggerTransfer(here[0].id, others[0].id, others[0].kind === "mobile" ? "right" : "left", "voice");
+        triggerTransfer(here[0].id, others[0].id, Math.random() < 0.5 ? "right" : "left", "voice");
         showToast(t("voiceHeard", { text }), 1400);
       }
     }

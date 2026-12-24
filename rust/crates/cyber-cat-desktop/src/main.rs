@@ -190,19 +190,23 @@ fn sanitize_device_label(raw: &str) -> String {
         .take(24)
         .collect();
     if cleaned.is_empty() {
-        "Mac".to_string()
+        "Spot".to_string()
     } else {
         cleaned
     }
 }
 
-fn load_saved_device_label() -> String {
+fn load_saved_device_label(device_id: &str) -> String {
     if let Some(path) = home_file(".cyber_cat_rs_device_label") {
         if let Ok(text) = fs::read_to_string(path) {
             return sanitize_device_label(&text);
         }
     }
-    "Mac".to_string()
+    let suffix = device_id
+        .get(device_id.len().saturating_sub(4)..)
+        .unwrap_or("0001")
+        .to_ascii_uppercase();
+    format!("Spot-{}", suffix)
 }
 
 fn save_device_label(label: &str) {
@@ -473,7 +477,7 @@ pub extern "C" fn rust_save_room_config(
             .collect()
     };
     let next_label = if device_label_cstr.is_null() {
-        "Mac".to_string()
+        "Spot".to_string()
     } else {
         sanitize_device_label(&unsafe { CStr::from_ptr(device_label_cstr) }.to_string_lossy())
     };
@@ -707,7 +711,7 @@ fn main() {
     let (device_id, session_token) = load_or_create_identity(now_mix);
     let mut room = load_or_create_room(now_mix);
     let mut room_key = load_saved_room_key();
-    let mut device_label = load_saved_device_label();
+    let mut device_label = load_saved_device_label(&device_id);
     let mut server = load_saved_server();
 
     let mut world = World::new(now_mix as u32);

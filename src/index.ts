@@ -5,15 +5,12 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
-export type DeviceKind = "desktop" | "mobile" | "esp32";
 export type CatMood = "happy" | "purring" | "playful" | "sleepy" | "hungry" | "grumpy" | "curious";
 
 export interface DeviceInfo {
   id: string;
-  kind: DeviceKind;
   label: string;
   country: string;
-  connectedAt: number;
 }
 
 export interface CatMember {
@@ -21,7 +18,6 @@ export interface CatMember {
   ownerDeviceId: string;
   ownerLabel: string;
   country: string;
-  name: string;
   colorIdx: number;
   hasSprite?: boolean;
   spriteRev?: number;
@@ -32,18 +28,19 @@ export interface CatMember {
   energy: number;
   hunger: number;
   affection: number;
-  petCount: number;
-  feedCount: number;
-  xp: number;
   level: number;
   bornAt: number;
   ageDays: number;
   growthScale: number;
   personality: string;
-  updatedAt: number;
 }
 
 interface StoredCatProfile extends Omit<CatMember, "hostDeviceId" | "entryEdge" | "hasSprite" | "ageDays" | "growthScale"> {
+  name?: string;
+  petCount: number;
+  feedCount: number;
+  xp: number;
+  updatedAt: number;
   ownerToken?: string;
   ownerTokenHash?: string;
 }
@@ -60,7 +57,6 @@ interface SocketAttachment {
   deviceId: string;
   sessionTokenHash: string;
   protoVersion: 1 | 2;
-  kind: DeviceKind;
   label: string;
   country: string;
   connectedAt: number;
@@ -405,7 +401,7 @@ export class CatRoomDO extends DurableObject<Env> {
   }
 
   private getDevices(excludeWs?: WebSocket): DeviceInfo[] {
-    const byId = new Map<string, DeviceInfo>();
+    const byId = new Map<string, { info: DeviceInfo; connectedAt: number }>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === excludeWs) continue;
       const att = ws.deserializeAttachment() as SocketAttachment | null;
@@ -413,15 +409,16 @@ export class CatRoomDO extends DurableObject<Env> {
       const prev = byId.get(att.deviceId);
       if (!prev || att.connectedAt >= prev.connectedAt) {
         byId.set(att.deviceId, {
-          id: att.deviceId,
-          kind: att.kind,
-          label: att.label,
-          country: att.country || "",
           connectedAt: att.connectedAt,
+          info: {
+            id: att.deviceId,
+            label: att.label,
+            country: att.country || "",
+          },
         });
       }
     }
-    return Array.from(byId.values());
+    return Array.from(byId.values()).map((v) => v.info);
   }
 
   private pickDistinctColor(deviceId: string, devices: DeviceInfo[]): number {
@@ -500,8 +497,18 @@ export class CatRoomDO extends DurableObject<Env> {
       this.locations.set(device.id, loc);
     }
 
-    // Never leak internal ownerToken/ownerTokenHash; omit heavy base64 customSprite unless explicitly requested!
-    const { ownerToken: _omitToken, ownerTokenHash: _omitHash, customSprite, ...publicProf } = prof;
+    // Strip internal credentials & private telemetry before broadcasting (privacy minimization!)
+    const {
+      ownerToken: _omitToken,
+      ownerTokenHash: _omitHash,
+      customSprite,
+      name: _omitName,
+      petCount: _omitPet,
+      feedCount: _omitFeed,
+      xp: _omitXp,
+      updatedAt: _omitUpd,
+      ...publicProf
+    } = prof;
     const member: CatMember = {
       ...publicProf,
       level: growth.stage,
@@ -596,11 +603,13 @@ export class CatRoomDO extends DurableObject<Env> {
     const hasV1Proto = protos.includes("cybercat.v1");
     const tokProto = protos.find((p) => p.startsWith("tok."));
     const keyProto = protos.find((p) => p.startsWith("key."));
-    const devProto = protos.find((p) => p.startsWith("dev."));
+    const devProto = protos.find((p) => p.startsWith("dev.") || p === "client.native");
     const headerToken = tokProto ? sanitizeId(tokProto.slice(4), 64) : "";
     const headerRoomKey = keyProto ? sanitizeId(keyProto.slice(4), 64) : "";
     const isNativeHardware =
-      hasV2Proto && (devProto === "dev.esp32" || devProto === "dev.desktop") && headerToken.length >= 16;
+      hasV2Proto &&
+      (devProto === "client.native" || devProto === "dev.esp32" || devProto === "dev.desktop") &&
+      headerToken.length >= 16;
 
     // Strict Same-Origin WebSocket handshake check for browsers (blocks CSWSH);
     // authenticated v2 native/ESP32 clients without Origin must provide a >=16-char token!
@@ -649,14 +658,8 @@ export class CatRoomDO extends DurableObject<Env> {
     const deviceId = sanitizeId(url.searchParams.get("deviceId"), 48) || crypto.randomUUID();
     const sessionToken = headerToken || crypto.randomUUID();
     const sessionTokenHash = await sha256Hex(`tok:${sessionToken}`);
-    const rawKind = url.searchParams.get("kind");
-    const kind: DeviceKind =
-      rawKind === "esp32" || devProto === "dev.esp32"
-        ? "esp32"
-        : rawKind === "mobile"
-          ? "mobile"
-          : "desktop";
-    const defaultLabel = kind === "esp32" ? "ESP32" : kind === "mobile" ? "Phone" : "Desktop";
+    // Neutral anonymous default label (never fingerprint or broadcast device hardware type!)
+    const defaultLabel = `Spot-${deviceId.slice(-4).toUpperCase()}`;
     const label = sanitizeText(url.searchParams.get("label"), 24) || defaultLabel;
     // Trusted 2-letter ISO country code injected solely by Worker entrypoint from request.cf.country
     const country = sanitizeCountry(request.headers.get("X-CF-Country"));
@@ -715,7 +718,6 @@ export class CatRoomDO extends DurableObject<Env> {
       deviceId,
       sessionTokenHash,
       protoVersion,
-      kind,
       label,
       country,
       connectedAt: Date.now(),
@@ -726,10 +728,8 @@ export class CatRoomDO extends DurableObject<Env> {
     const activeDevices = this.getDevices();
     const selfDevice = activeDevices.find((d) => d.id === deviceId) || {
       id: deviceId,
-      kind,
       label,
       country,
-      connectedAt: attachment.connectedAt,
     };
     this.ensureDeviceCat(selfDevice, activeDevices);
     const prof = this.room.profiles[deviceId];
@@ -1055,7 +1055,6 @@ export class CatRoomDO extends DurableObject<Env> {
         this.broadcast({
           type: "transfer",
           catId: movingCat.id,
-          catName: movingCat.name,
           fromDeviceId,
           toDeviceId: target.id,
           exitEdge,
@@ -1086,7 +1085,7 @@ export class CatRoomDO extends DurableObject<Env> {
         rl.lastSummonAt = now;
 
         const fromDeviceId = targetCat.hostDeviceId;
-        const exitEdge: "left" | "right" = att.kind === "mobile" ? "right" : "left";
+        const exitEdge: "left" | "right" = Math.random() < 0.5 ? "left" : "right";
         const entryEdge: "left" | "right" = exitEdge === "right" ? "left" : "right";
 
         this.locations.set(targetCat.ownerDeviceId, { hostDeviceId: att.deviceId, entryEdge });
@@ -1103,7 +1102,6 @@ export class CatRoomDO extends DurableObject<Env> {
         this.broadcast({
           type: "transfer",
           catId: targetCat.id,
-          catName: targetCat.name,
           fromDeviceId,
           toDeviceId: att.deviceId,
           exitEdge,

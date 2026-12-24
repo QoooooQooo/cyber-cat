@@ -9,7 +9,7 @@ Unified, security-hardened, low-bandwidth WebSocket protocol designed for **Web 
 | Layer | Mechanism | Defends Against |
 | :--- | :--- | :--- |
 | **Transport** | Mandatory `WSS` (TLS 1.3 AEAD) on all public endpoints | MITM eavesdropping & packet tampering |
-| **Handshake & CSWSH** | Browser clients: strict same-origin `Origin` header.<br>Native/ESP32 clients (`dev.esp32` / `dev.desktop`): authenticated via high-entropy `tok.<token>` (`>= 16` chars, kept out of URL query logs via `Sec-WebSocket-Protocol`). | Cross-Site WebSocket Hijacking (CSWSH), credential leakage in proxy/access logs |
+| **Handshake & CSWSH** | Browser clients: strict same-origin `Origin` header.<br>Native/ESP32 clients (`client.native`): authenticated via high-entropy `tok.<token>` (`>= 16` chars, kept out of URL query logs via `Sec-WebSocket-Protocol`), with **zero hardware/OS fingerprinting** on the wire. | Cross-Site WebSocket Hijacking (CSWSH), credential leakage, device-type profiling |
 | **Anti-Impersonation** | Server stores **only `SHA-256(sessionToken)`** in SQLite (never plaintext) and verifies with constant-time comparison. Desktop stores identity file with `0600` permissions. | Identity spoofing, database credential leak |
 | **Optional Room Passkey** | Optional `key.<sha256_prefix>` subprotocol derived from `SHA-256("ccv2:" + room + ":" + passphrase)` locks private rooms. | Unauthorized entry to predictable room codes (e.g. `#home`, `#x`) |
 | **Anti-Flood & Anti-Bomb** | Per-device sliding-window rate limit (30 msgs / 5s; disconnect > 80); cooldowns on `summon` (3s), `transfer` (1.5s), `set_custom_sprite` (400ms); strict PNG magic + IHDR `<= 256×256` check; client-side `<= 72 KB` & `<= 512×512` decompression bomb guard; max 16 sockets/room & 1.2 MB SQLite cap. | DoS flooding, PNG decompression bombs, SQLite exhaustion, JSON injection |
@@ -21,14 +21,15 @@ Unified, security-hardened, low-bandwidth WebSocket protocol designed for **Web 
 
 ### URL
 ```text
-wss://<host>/ws?room=<room>&deviceId=<deviceId>&kind=<mobile|desktop|esp32>&label=<label>
+wss://<host>/ws?room=<room>&deviceId=<deviceId>&label=<label>
 ```
+*(No `kind`, OS, or hardware-type fields are transmitted or broadcast; every connected node is treated uniformly as a neutral peer.)*
 
 ### `Sec-WebSocket-Protocol` Subprotocols
 - **Legacy Web (`v1`, backward compatible)**:
-  `cybercat.v1, tok.<32-hex-token>`
+  `cybercat.v1, tok.<32-hex-token>[, key.<room-key-hash>]`
 - **Unified Binary/Hybrid (`v2`, Web / Rust / ESP32)**:
-  `cybercat.v2, tok.<32-hex-token>[, dev.<desktop|esp32>][, key.<room-key-hash>]`
+  `cybercat.v2, tok.<32-hex-token>[, client.native][, key.<room-key-hash>]`
 
 ---
 

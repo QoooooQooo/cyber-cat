@@ -185,7 +185,7 @@ const ZH: [&str; StrId::COUNT] = [
     "犯困\0",
     "饿了\0",
     "🔐 房间口令（可选，留空公开）\0",
-    "💻 设备名称（如 Mac / 我的电脑）\0",
+    "🏷️ 节点名称（如 小窝 / 客厅）\0",
 ];
 
 const EN: [&str; StrId::COUNT] = [
@@ -227,7 +227,7 @@ const EN: [&str; StrId::COUNT] = [
     "Sleepy\0",
     "Hungry\0",
     "🔐 Room passkey (optional, empty = open)\0",
-    "💻 Device name (e.g. Mac / My PC)\0",
+    "🏷️ Node name (e.g. Spot-A1 / Desk)\0",
 ];
 
 const JA: [&str; StrId::COUNT] = [
@@ -269,7 +269,7 @@ const JA: [&str; StrId::COUNT] = [
     "ねむい\0",
     "おなかすいた\0",
     "🔐 ルーム合言葉（任意・空欄で公開）\0",
-    "💻 デバイス名（例：Mac）\0",
+    "🏷️ 拠点名（例：デスク / リビング）\0",
 ];
 
 const KO: [&str; StrId::COUNT] = [
@@ -311,7 +311,7 @@ const KO: [&str; StrId::COUNT] = [
     "졸림\0",
     "배고픔\0",
     "🔐 방 암호 (선택, 비우면 공개)\0",
-    "💻 기기 이름 (예: Mac)\0",
+    "🏷️ 이름 (예: 책상 / 거실)\0",
 ];
 
 /// Return a null-terminated UTF-8 string for `(lang, id)` (zero allocation).
