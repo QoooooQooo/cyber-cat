@@ -11,7 +11,7 @@
       prismExitBtn: "退出",
       qrLink: "扫码联机",
       awayTitleDefault: "小猫跑去串门啦",
-      awayTitleTo: "{cat} 跑去 {host} 串门啦",
+      awayTitleTo: "小猫跑去 {host} 串门啦",
       awaySub: "点击下方按钮、摇一摇手机或喊一声「过来」，它就会跑回这块屏幕",
       btnSummon: "🐟 喊我的猫回家",
       menuLaser: "🔴 逗猫激光",
@@ -96,9 +96,11 @@
       friendDevice: "好友的设备",
       otherDevice: "另一台设备",
       joinedRoom: "🐾 {label} 带着自己的小猫加入房间啦！",
-      catWentTo: "🐾 {cat} 跑去 {target} 串门啦！",
-      catCameBack: "🐱 {cat} 跑回来啦！",
-      catVisited: "✨ {owner}的「{cat}」来你屏幕串门啦！",
+      catWentTo: "🐾 你的小猫跑去 {target} 串门啦！",
+      guestWentHome: "🐾 {owner} 的小猫回家啦！",
+      guestWentTo: "🐾 {owner} 的小猫跑去 {target} 啦！",
+      catCameBack: "🐱 你的小猫跑回来啦！",
+      catVisited: "✨ {owner} 的小猫来串门啦！",
       socialFight: "⚔️ 两只小猫在打架拍拍！",
       socialGroom: "👅 小猫正在互相舔毛贴贴~",
       socialSunbathe: "☀️ 小猫并排躺着晒太阳啦~",
@@ -172,7 +174,7 @@
       prismExitBtn: "Exit",
       qrLink: "QR / Sync",
       awayTitleDefault: "Your cat went visiting",
-      awayTitleTo: "{cat} went to visit {host}",
+      awayTitleTo: "Your cat went to visit {host}",
       awaySub: "Tap below, shake your phone, or say \"Come here\" to call it back",
       btnSummon: "🐟 Call My Cat Home",
       menuLaser: "🔴 Laser",
@@ -257,9 +259,11 @@
       friendDevice: "a friend's device",
       otherDevice: "another screen",
       joinedRoom: "🐾 {label} joined the room with their cat!",
-      catWentTo: "🐾 {cat} hopped over to {target}!",
-      catCameBack: "🐱 {cat} hopped back home!",
-      catVisited: "✨ {owner}'s {cat} came to visit!",
+      catWentTo: "🐾 Your cat hopped over to {target}!",
+      guestWentHome: "🐾 {owner}'s cat went back home!",
+      guestWentTo: "🐾 {owner}'s cat hopped over to {target}!",
+      catCameBack: "🐱 Your cat hopped back home!",
+      catVisited: "✨ {owner}'s cat came to visit!",
       socialFight: "⚔️ The cats are play-fighting!",
       socialGroom: "👅 Mutual grooming time~",
       socialSunbathe: "☀️ Sunbathing side by side~",
@@ -333,7 +337,7 @@
       prismExitBtn: "終了",
       qrLink: "QR / 連携",
       awayTitleDefault: "ねこはお出かけ中",
-      awayTitleTo: "{cat} は {host} に遊びに行ったよ",
+      awayTitleTo: "ねこが {host} に遊びに行ったよ",
       awaySub: "下のボタン・スマホを振る・「おいで」と呼ぶと戻ってくるよ",
       btnSummon: "🐟 ねこを呼ぶ",
       menuLaser: "🔴 レーザー",
@@ -418,9 +422,11 @@
       friendDevice: "友達の端末",
       otherDevice: "別の画面",
       joinedRoom: "🐾 {label} がマイねことルームに参加したよ！",
-      catWentTo: "🐾 {cat} が {target} に遊びに行ったよ！",
-      catCameBack: "🐱 {cat} が帰ってきたよ！",
-      catVisited: "✨ {owner} の「{cat}」が遊びに来たよ！",
+      catWentTo: "🐾 マイねこが {target} に遊びに行ったよ！",
+      guestWentHome: "🐾 {owner} のねこが帰っていったよ！",
+      guestWentTo: "🐾 {owner} のねこが {target} に行ったよ！",
+      catCameBack: "🐱 マイねこが帰ってきたよ！",
+      catVisited: "✨ {owner} のねこが遊びに来たよ！",
       socialFight: "⚔️ ねこたちがじゃれ合ってる！",
       socialGroom: "👅 なかよし毛づくろいタイム〜",
       socialSunbathe: "☀️ 並んでひなたぼっこ中〜",
@@ -494,7 +500,7 @@
       prismExitBtn: "종료",
       qrLink: "QR / 연동",
       awayTitleDefault: "고양이가 놀러 갔어요",
-      awayTitleTo: "{cat}이(가) {host}에 놀러 갔어요",
+      awayTitleTo: "고양이가 {host}에 놀러 갔어요",
       awaySub: "아래 버튼을 누르거나 폰을 흔들거나 \"이리와\"라고 불러보세요",
       btnSummon: "🐟 고양이 부르기",
       menuLaser: "🔴 레이저",
@@ -579,9 +585,11 @@
       friendDevice: "친구 기기",
       otherDevice: "다른 화면",
       joinedRoom: "🐾 {label}이(가) 고양이와 함께 방에 들어왔어요!",
-      catWentTo: "🐾 {cat}이(가) {target}에 놀러 갔어요!",
-      catCameBack: "🐱 {cat}이(가) 돌아왔어요!",
-      catVisited: "✨ {owner}의 「{cat}」이(가) 놀러 왔어요!",
+      catWentTo: "🐾 내 고양이가 {target}에 놀러 갔어요!",
+      guestWentHome: "🐾 {owner}의 고양이가 집으로 돌아갔어요!",
+      guestWentTo: "🐾 {owner}의 고양이가 {target}에 놀러 갔어요!",
+      catCameBack: "🐱 내 고양이가 돌아왔어요!",
+      catVisited: "✨ {owner}의 고양이가 놀러 왔어요!",
       socialFight: "⚔️ 고양이들이 냥냥펀치 장난 중!",
       socialGroom: "👅 서로 그루밍하며 애정 표현 중~",
       socialSunbathe: "☀️ 나란히 누워 일광욕 중~",
@@ -1523,24 +1531,31 @@
           catAnims.set(movingId, a);
         }
 
-        const catLabel = msg.catName || (catMeta ? catMeta.name : t("defaultCatName"));
+        const isMine = Boolean(catMeta && catMeta.ownerDeviceId === deviceId);
+        const ownerLabel = (catMeta && catMeta.ownerLabel) || t("friendDevice");
 
         if (msg.fromDeviceId === deviceId && a) {
           if (a.presence !== "exiting") {
             startCatExit(a, msg.exitEdge || "right", false);
           }
           const targetDev = roomState.devices.find((d) => d.id === msg.toDeviceId);
-          showToast(t("catWentTo", { cat: catLabel, target: targetDev ? targetDev.label : t("otherDevice") }));
+          const targetLabel = targetDev ? targetDev.label : t("otherDevice");
+          if (isMine) {
+            showToast(t("catWentTo", { target: targetLabel }));
+          } else if (catMeta && msg.toDeviceId === catMeta.ownerDeviceId) {
+            showToast(t("guestWentHome", { owner: ownerLabel }));
+          } else {
+            showToast(t("guestWentTo", { owner: ownerLabel, target: targetLabel }));
+          }
         } else if (msg.toDeviceId === deviceId && a) {
           setTimeout(() => {
             startCatEnter(a, msg.entryEdge || "left");
             playJumpSound();
             setTimeout(() => playMeow(1.0 + (a.colorIdx % 3) * 0.08), 180);
-            const isMine = catMeta && catMeta.ownerDeviceId === deviceId;
             showToast(
               isMine
-                ? t("catCameBack", { cat: catLabel })
-                : t("catVisited", { owner: catMeta ? catMeta.ownerLabel : t("friendDevice"), cat: catLabel }),
+                ? t("catCameBack")
+                : t("catVisited", { owner: ownerLabel }),
               2600
             );
           }, 210);
@@ -1701,7 +1716,6 @@
 
     if (myCat) {
       checkStageMilestoneToast(myCat);
-      document.getElementById("inputCatName").value = myCat.name;
       document.getElementById("barEnergy").style.width = `${myCat.energy}%`;
       document.getElementById("barFullness").style.width = `${100 - myCat.hunger}%`;
       document.getElementById("barAffection").style.width = `${myCat.affection}%`;
@@ -1731,16 +1745,13 @@
     const btnGyro = document.getElementById("btnGyro");
     if (btnGyro) btnGyro.classList.toggle("active", phonePhysics.enabled);
 
-    const titleName = myCat ? myCat.name : t("defaultCatName");
-    document.getElementById("catNameDisplay").textContent =
-      hereCats.length > 1 ? t("guestsBadge", { name: titleName, n: hereCats.length - 1 }) : titleName;
     document.getElementById("personalityTag").textContent = translatePersonality(myCat ? myCat.personality : "好奇探索型");
 
     if (hereCats.length === 0) {
       awayOverlay.classList.remove("hidden");
       const host = myCat ? roomState.devices.find((d) => d.id === myCat.hostDeviceId) : null;
       const hostName = host ? `${host.kind === "mobile" ? "📱" : "💻"} ${host.label}` : t("friendDevice");
-      document.getElementById("awayTitle").textContent = t("awayTitleTo", { cat: titleName, host: hostName });
+      document.getElementById("awayTitle").textContent = t("awayTitleTo", { host: hostName });
     } else {
       awayOverlay.classList.add("hidden");
     }
@@ -3709,16 +3720,6 @@
     localStorage.setItem("cybercat_device_label", deviceLabel);
     sendWS({ type: "rename_device", label: deviceLabel });
     showToast(t("deviceRenamed", { label: deviceLabel }));
-  };
-
-  document.getElementById("btnSaveCatName").onclick = () => {
-    const val = document.getElementById("inputCatName").value.trim().slice(0, 12);
-    if (!val) return;
-    const myCat = getMyCat();
-    if (myCat) myCat.name = val;
-    sendWS({ type: "rename_cat", name: val });
-    syncUI();
-    showToast(t("catRenamed", { name: val }));
   };
 
   document.getElementById("btnShareQr").onclick = async () => {
