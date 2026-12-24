@@ -2,6 +2,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <IOSurface/IOSurface.h>
+#import <CommonCrypto/CommonDigest.h>
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -29,7 +30,7 @@ extern void rust_detect_os_locale(const char *locale_cstr);
 extern uint8_t rust_get_lang(void);
 extern void rust_set_lang(uint8_t lang_code);
 extern const char *rust_get_str(uint8_t str_id);
-extern void rust_save_room_config(const char *room_cstr, const char *server_cstr);
+extern void rust_save_room_config(const char *room_cstr, const char *room_key_cstr, const char *server_cstr);
 extern void rust_room_sync(const RemoteCatInfoC *cats, size_t len, uint8_t online_devices, uint8_t auto_roam);
 extern void rust_set_cat_sprite(uint64_t id_hash, const uint16_t *pixels, size_t len);
 extern void rust_room_offline(void);
@@ -80,6 +81,7 @@ enum {
     STR_STATS_HEADER_FMT = 29,
     STR_STATS_BARS_FMT = 30,
     STR_MOOD_CURIOUS = 31,
+    STR_DIALOG_KEY_PH = 37,
 };
 
 static NSString *T(uint8_t str_id) {
@@ -145,6 +147,7 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @property (nonatomic, assign) uint32_t currentIntervalMs;
 @property (nonatomic, assign) BOOL useOsLocale;
 @property (nonatomic, copy) NSString *roomCode;
+@property (nonatomic, copy) NSString *roomKey;
 @property (nonatomic, copy) NSString *serverUrl;
 @property (nonatomic, copy) NSString *deviceId;
 @property (nonatomic, copy) NSString *sessionToken;
@@ -327,7 +330,8 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @implementation CyberCatAppDelegate
 
 - (NSString *)formattedStatusTitle {
-    NSString *code = [self.roomCode uppercaseString] ?: @"HOME";
+    NSString *rawCode = [self.roomCode uppercaseString] ?: @"HOME";
+    NSString *code = (self.roomKey.length > 0) ? [NSString stringWithFormat:@"🔐%@", rawCode] : rawCode;
     if (self.connState == 2) {
         return [NSString stringWithFormat:T(STR_STATUS_ONLINE), code, self.onlineCount > 0 ? self.onlineCount : 1];
     } else if (self.connState == 1) {
@@ -456,6 +460,20 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 // Native NSURLSessionWebSocketTask Room Sync (zero external crates!)
 // =========================================================================
 
+static NSString *deriveRoomKeyHash32(NSString *roomCode, NSString *passkey) {
+    if (!passkey || passkey.length == 0) return nil;
+    NSString *raw = [NSString stringWithFormat:@"ccv2:%@:%@", roomCode ?: @"home", passkey];
+    NSData *data = [raw dataUsingEncoding:NSUTF8StringEncoding];
+    if (!data) return nil;
+    uint8_t digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:32];
+    for (int i = 0; i < 16; i++) {
+        [hex appendFormat:@"%02x", digest[i]];
+    }
+    return hex;
+}
+
 - (void)connectRoom {
     self.wsGen += 1;
     uint64_t myGen = self.wsGen;
@@ -487,9 +505,12 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
     req.timeoutInterval = 15.0;
-    // Match Cloudflare Worker's strict same-origin check & Sec-WebSocket-Protocol token auth!
+    // Match Cloudflare Worker's strict same-origin check & Sec-WebSocket-Protocol token + optional room passkey!
     [req setValue:base forHTTPHeaderField:@"Origin"];
-    NSString *proto = [NSString stringWithFormat:@"cybercat.v1, tok.%@", self.sessionToken ?: @""];
+    NSString *keyHash = deriveRoomKeyHash32(self.roomCode, self.roomKey);
+    NSString *proto = keyHash.length > 0
+        ? [NSString stringWithFormat:@"cybercat.v1, tok.%@, key.%@", self.sessionToken ?: @"", keyHash]
+        : [NSString stringWithFormat:@"cybercat.v1, tok.%@", self.sessionToken ?: @""];
     [req setValue:proto forHTTPHeaderField:@"Sec-WebSocket-Protocol"];
 
     if (!self.wsSession) {
@@ -879,11 +900,16 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     [alert addButtonWithTitle:T(STR_DIALOG_CONNECT)];
     [alert addButtonWithTitle:T(STR_DIALOG_CANCEL)];
 
-    NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 62)];
-    NSTextField *roomField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 34, 320, 24)];
+    NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 92)];
+    NSTextField *roomField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 64, 320, 24)];
     roomField.stringValue = self.roomCode ?: @"home";
     roomField.placeholderString = T(STR_DIALOG_ROOM_PH);
     [acc addSubview:roomField];
+
+    NSSecureTextField *keyField = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 34, 320, 24)];
+    keyField.stringValue = self.roomKey ?: @"";
+    keyField.placeholderString = T(STR_DIALOG_KEY_PH);
+    [acc addSubview:keyField];
 
     NSTextField *serverField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 4, 320, 24)];
     serverField.stringValue = self.serverUrl ?: @"https://cyber-cat.jackgametest.workers.dev";
@@ -896,6 +922,7 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     NSModalResponse resp = [alert runModal];
     if (resp == NSAlertFirstButtonReturn) {
         NSString *nextRoom = [roomField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *nextKey = [keyField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *nextServer = [serverField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (nextRoom.length == 0) nextRoom = @"home";
         if (![nextServer hasPrefix:@"http://"] && ![nextServer hasPrefix:@"https://"]) {
@@ -905,8 +932,9 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
             nextServer = [nextServer substringToIndex:nextServer.length - 1];
         }
         self.roomCode = [nextRoom lowercaseString];
+        self.roomKey = nextKey ?: @"";
         self.serverUrl = nextServer;
-        rust_save_room_config([self.roomCode UTF8String], [self.serverUrl UTF8String]);
+        rust_save_room_config([self.roomCode UTF8String], [self.roomKey UTF8String], [self.serverUrl UTF8String]);
         [self connectRoom];
     }
 }
@@ -1090,6 +1118,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
 - (void)actJoinRoom:(id)sender { [self openRoomDialog]; }
 - (void)actCopyLink:(id)sender {
     NSString *link = [NSString stringWithFormat:@"%@/?room=%@", self.serverUrl, self.roomCode];
+    if (self.roomKey.length > 0) {
+        NSString *encKey = [self.roomKey stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLFragmentAllowedCharacterSet]] ?: self.roomKey;
+        link = [NSString stringWithFormat:@"%@#k=%@", link, encKey];
+    }
     NSPasteboard *pb = [NSPasteboard generalPasteboard];
     [pb clearContents];
     [pb setString:link forType:NSPasteboardTypeString];
@@ -1195,6 +1227,7 @@ void macos_play_wav(const uint8_t *data, size_t len) {
 void macos_run_cyber_cat_app(
     int32_t use_os_locale,
     const char *room,
+    const char *room_key,
     const char *server,
     const char *device_id,
     const char *session_token
@@ -1205,6 +1238,7 @@ void macos_run_cyber_cat_app(
         CyberCatAppDelegate *delegate = [[CyberCatAppDelegate alloc] init];
         delegate.useOsLocale = (use_os_locale != 0);
         delegate.roomCode = room ? [NSString stringWithUTF8String:room] : @"home";
+        delegate.roomKey = room_key ? [NSString stringWithUTF8String:room_key] : @"";
         delegate.serverUrl = server ? [NSString stringWithUTF8String:server] : @"https://cyber-cat.jackgametest.workers.dev";
         delegate.deviceId = device_id ? [NSString stringWithUTF8String:device_id] : @"mac";
         delegate.sessionToken = session_token ? [NSString stringWithUTF8String:session_token] : @"";

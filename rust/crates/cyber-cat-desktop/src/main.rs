@@ -166,6 +166,22 @@ fn save_server(server: &str) {
     }
 }
 
+fn load_saved_room_key() -> String {
+    if let Some(path) = home_file(".cyber_cat_rs_roomkey") {
+        if let Ok(text) = fs::read_to_string(path) {
+            return text.trim().chars().take(32).collect();
+        }
+    }
+    String::new()
+}
+
+fn save_room_key(key: &str) {
+    if let Some(path) = home_file(".cyber_cat_rs_roomkey") {
+        let clean: String = key.trim().chars().take(32).collect();
+        write_private_file(&path, &clean);
+    }
+}
+
 fn load_saved_lang() -> Option<Lang> {
     let path = home_file(".cyber_cat_rs_lang")?;
     let text = fs::read_to_string(path).ok()?;
@@ -259,6 +275,7 @@ extern "C" {
     fn macos_run_cyber_cat_app(
         use_os_locale: i32,
         room: *const c_char,
+        room_key: *const c_char,
         server: *const c_char,
         device_id: *const c_char,
         session_token: *const c_char,
@@ -404,11 +421,25 @@ pub extern "C" fn rust_get_str(str_id: u8) -> *const c_char {
 }
 
 #[no_mangle]
-pub extern "C" fn rust_save_room_config(room_cstr: *const c_char, server_cstr: *const c_char) {
+pub extern "C" fn rust_save_room_config(
+    room_cstr: *const c_char,
+    room_key_cstr: *const c_char,
+    server_cstr: *const c_char,
+) {
     let next_room = if room_cstr.is_null() {
         "home".to_string()
     } else {
         sanitize_room(&unsafe { CStr::from_ptr(room_cstr) }.to_string_lossy())
+    };
+    let next_key = if room_key_cstr.is_null() {
+        String::new()
+    } else {
+        unsafe { CStr::from_ptr(room_key_cstr) }
+            .to_string_lossy()
+            .trim()
+            .chars()
+            .take(32)
+            .collect()
     };
     let next_server = if server_cstr.is_null() {
         DEFAULT_SERVER.to_string()
@@ -416,6 +447,7 @@ pub extern "C" fn rust_save_room_config(room_cstr: *const c_char, server_cstr: *
         sanitize_server(&unsafe { CStr::from_ptr(server_cstr) }.to_string_lossy())
     };
     save_room(&next_room);
+    save_room_key(&next_key);
     save_server(&next_server);
     APP.with(|cell| {
         if let Some(app) = cell.borrow_mut().as_mut() {
@@ -637,6 +669,7 @@ fn main() {
     let (h0, e0, a0) = load_saved_stats();
     let (device_id, session_token) = load_or_create_identity(now_mix);
     let mut room = load_or_create_room(now_mix);
+    let mut room_key = load_saved_room_key();
     let mut server = load_saved_server();
 
     let mut world = World::new(now_mix as u32);
@@ -657,6 +690,13 @@ fn main() {
                 if let Some(v) = args.get(i + 1) {
                     room = sanitize_room(v);
                     save_room(&room);
+                    i += 1;
+                }
+            }
+            "--key" => {
+                if let Some(v) = args.get(i + 1) {
+                    room_key = v.trim().chars().take(32).collect();
+                    save_room_key(&room_key);
                     i += 1;
                 }
             }
@@ -703,6 +743,7 @@ fn main() {
     println!("   {}", i18n::get_str(initial_lang, StrId::CliHint));
 
     let c_room = CString::new(room.as_str()).unwrap();
+    let c_room_key = CString::new(room_key.as_str()).unwrap();
     let c_server = CString::new(server.as_str()).unwrap();
     let c_dev = CString::new(device_id.as_str()).unwrap();
     let c_tok = CString::new(session_token.as_str()).unwrap();
@@ -728,6 +769,7 @@ fn main() {
         macos_run_cyber_cat_app(
             should_detect_os,
             c_room.as_ptr(),
+            c_room_key.as_ptr(),
             c_server.as_ptr(),
             c_dev.as_ptr(),
             c_tok.as_ptr(),

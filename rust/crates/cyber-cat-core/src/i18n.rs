@@ -93,10 +93,11 @@ pub enum StrId {
     MoodPlayful = 34,
     MoodSleepy = 35,
     MoodHungry = 36,
+    DialogKeyPlaceholder = 37,
 }
 
 impl StrId {
-    pub const COUNT: usize = 37;
+    pub const COUNT: usize = 38;
 
     pub const fn from_u8(v: u8) -> Option<Self> {
         match v {
@@ -137,6 +138,7 @@ impl StrId {
             34 => Some(StrId::MoodPlayful),
             35 => Some(StrId::MoodSleepy),
             36 => Some(StrId::MoodHungry),
+            37 => Some(StrId::DialogKeyPlaceholder),
             _ => None,
         }
     }
@@ -180,6 +182,7 @@ const ZH: [&str; StrId::COUNT] = [
     "爱玩\0",
     "犯困\0",
     "饿了\0",
+    "🔐 房间口令（可选，留空公开）\0",
 ];
 
 const EN: [&str; StrId::COUNT] = [
@@ -220,6 +223,7 @@ const EN: [&str; StrId::COUNT] = [
     "Playful\0",
     "Sleepy\0",
     "Hungry\0",
+    "🔐 Room passkey (optional, empty = open)\0",
 ];
 
 const JA: [&str; StrId::COUNT] = [
@@ -260,6 +264,7 @@ const JA: [&str; StrId::COUNT] = [
     "遊びたい\0",
     "ねむい\0",
     "おなかすいた\0",
+    "🔐 ルーム合言葉（任意・空欄で公開）\0",
 ];
 
 const KO: [&str; StrId::COUNT] = [
@@ -300,6 +305,7 @@ const KO: [&str; StrId::COUNT] = [
     "신남\0",
     "졸림\0",
     "배고픔\0",
+    "🔐 방 암호 (선택, 비우면 공개)\0",
 ];
 
 /// Return a null-terminated UTF-8 string for `(lang, id)` (zero allocation).

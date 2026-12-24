@@ -74,6 +74,11 @@
       labelRoom: "房间号",
       btnJoin: "进入",
       btnRandom: "随机",
+      labelRoomKey: "🔐 房间口令（可选，留空公开）",
+      placeholderRoomKey: "留空公开 / 输入私密口令",
+      btnSaveKey: "应用",
+      roomKeySaved: "🔐 已启用房间口令，分享链接/二维码自动附带密钥",
+      roomKeyCleared: "🔓 已清空房间口令",
       labelDevice: "当前设备名称",
       btnSave: "保存",
       labelCatName: "我的小猫名字",
@@ -230,6 +235,11 @@
       labelRoom: "Room Code",
       btnJoin: "Join",
       btnRandom: "Random",
+      labelRoomKey: "🔐 Room Passkey (Optional)",
+      placeholderRoomKey: "Leave empty for open room",
+      btnSaveKey: "Apply",
+      roomKeySaved: "🔐 Room passkey applied (shared via QR/link hash)",
+      roomKeyCleared: "🔓 Room passkey cleared",
       labelDevice: "Device Name",
       btnSave: "Save",
       labelCatName: "My Cat's Name",
@@ -386,6 +396,11 @@
       labelRoom: "ルームID",
       btnJoin: "参加",
       btnRandom: "ランダム",
+      labelRoomKey: "🔐 ルーム合言葉（任意）",
+      placeholderRoomKey: "空欄で公開 / 合言葉でロック",
+      btnSaveKey: "適用",
+      roomKeySaved: "🔐 合言葉を適用しました（QR・リンクに自動付与）",
+      roomKeyCleared: "🔓 合言葉をクリアしました",
       labelDevice: "デバイス名",
       btnSave: "保存",
       labelCatName: "ねこの名前",
@@ -542,6 +557,11 @@
       labelRoom: "방 코드",
       btnJoin: "입장",
       btnRandom: "랜덤",
+      labelRoomKey: "🔐 방 암호 (선택 사항)",
+      placeholderRoomKey: "비워두면 공개 / 입력 시 잠금",
+      btnSaveKey: "적용",
+      roomKeySaved: "🔐 방 암호 적용됨 (QR·링크에 안전하게 포함)",
+      roomKeyCleared: "🔓 방 암호가 해제되었습니다",
       labelDevice: "기기 이름",
       btnSave: "저장",
       labelCatName: "고양이 이름",
@@ -670,6 +690,8 @@
       const key = el.getAttribute("data-i18n");
       if (key) el.textContent = t(key);
     });
+    const rkInput = document.getElementById("inputRoomKey");
+    if (rkInput) rkInput.placeholder = t("placeholderRoomKey");
     document.querySelectorAll("[data-i18n-title]").forEach((el) => {
       const key = el.getAttribute("data-i18n-title");
       if (key) el.setAttribute("title", t(key));
@@ -746,6 +768,41 @@
     .slice(0, 24) || generateRoomCode();
   localStorage.setItem("cybercat_room_v2", roomCode);
 
+  function loadRoomKeyFor(code) {
+    return (localStorage.getItem(`cybercat_roomkey_${code}`) || "").trim().slice(0, 32);
+  }
+
+  function saveRoomKeyFor(code, key) {
+    const clean = (key || "").trim().slice(0, 32);
+    if (clean) localStorage.setItem(`cybercat_roomkey_${code}`, clean);
+    else localStorage.removeItem(`cybercat_roomkey_${code}`);
+    return clean;
+  }
+
+  // Read optional passkey from URL fragment `#k=...` (fragment is NEVER sent to HTTP server logs!)
+  function readHashPasskey() {
+    const h = (window.location.hash || "").replace(/^#/, "");
+    if (!h) return "";
+    const hp = new URLSearchParams(h);
+    return (hp.get("k") || "").trim().slice(0, 32);
+  }
+
+  let roomKey = readHashPasskey() || loadRoomKeyFor(roomCode);
+  if (roomKey) saveRoomKeyFor(roomCode, roomKey);
+
+  async function deriveRoomKeyHash32(code, passkey) {
+    if (!passkey) return "";
+    const raw = `ccv2:${code}:${passkey}`;
+    if (window.crypto && crypto.subtle) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+      const arr = new Uint8Array(digest);
+      let hex = "";
+      for (let i = 0; i < 16; i++) hex += arr[i].toString(16).padStart(2, "0");
+      return hex;
+    }
+    return passkey.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+  }
+
   let latestQrDataUrl = "";
   let latestQrBlob = null;
 
@@ -796,9 +853,12 @@
   function syncRoomUrl() {
     const u = new URL(window.location.href);
     u.searchParams.set("room", roomCode);
+    u.hash = roomKey ? `k=${encodeURIComponent(roomKey)}` : "";
     window.history.replaceState({}, "", u.toString());
-    document.getElementById("roomCodeText").textContent = roomCode;
+    document.getElementById("roomCodeText").textContent = roomKey ? `🔐 ${roomCode}` : roomCode;
     document.getElementById("inputRoom").value = roomCode;
+    const rkEl = document.getElementById("inputRoomKey");
+    if (rkEl) rkEl.value = roomKey;
     document.getElementById("inputDeviceLabel").value = deviceLabel;
     renderLocalQr(u.toString());
   }
@@ -1374,7 +1434,10 @@
     return false;
   }
 
-  function connectWS() {
+  let wsConnectSeq = 0;
+
+  async function connectWS() {
+    const mySeq = ++wsConnectSeq;
     clearTimeout(reconnectTimer);
     clearInterval(pingTimer);
     if (ws) {
@@ -1382,7 +1445,7 @@
     }
 
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    // Send private sessionToken via Sec-WebSocket-Protocol header (keeps token OUT of URL logs!)
+    // Send private sessionToken & optional SHA-256 room passkey via Sec-WebSocket-Protocol (never in URL logs!)
     const wsUrl =
       `${proto}//${window.location.host}/ws?room=${encodeURIComponent(roomCode)}` +
       `&deviceId=${encodeURIComponent(deviceId)}` +
@@ -1391,8 +1454,15 @@
     const dot = document.getElementById("connDot");
     dot.className = "dot offline";
 
+    const subprotos = ["cybercat.v1", `tok.${sessionToken}`];
+    if (roomKey) {
+      const keyHash = await deriveRoomKeyHash32(roomCode, roomKey);
+      if (mySeq !== wsConnectSeq) return;
+      if (keyHash) subprotos.push(`key.${keyHash}`);
+    }
+
     try {
-      ws = new WebSocket(wsUrl, ["cybercat.v1", `tok.${sessionToken}`]);
+      ws = new WebSocket(wsUrl, subprotos);
     } catch {
       scheduleReconnect();
       return;
@@ -3613,11 +3683,24 @@
     if (!val) return;
     roomCode = val;
     localStorage.setItem("cybercat_room_v2", roomCode);
+    const rkEl = document.getElementById("inputRoomKey");
+    roomKey = saveRoomKeyFor(roomCode, rkEl ? rkEl.value : "");
     syncRoomUrl();
     connectWS();
     modal.classList.add("hidden");
     showToast(t("roomSwitched", { room: roomCode }));
   };
+
+  const btnSaveRoomKey = document.getElementById("btnSaveRoomKey");
+  if (btnSaveRoomKey) {
+    btnSaveRoomKey.onclick = () => {
+      const rkEl = document.getElementById("inputRoomKey");
+      roomKey = saveRoomKeyFor(roomCode, rkEl ? rkEl.value : "");
+      syncRoomUrl();
+      connectWS();
+      showToast(roomKey ? t("roomKeySaved") : t("roomKeyCleared"));
+    };
+  }
 
   document.getElementById("btnSaveDevice").onclick = () => {
     const val = document.getElementById("inputDeviceLabel").value.trim().slice(0, 16);

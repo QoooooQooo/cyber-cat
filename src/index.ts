@@ -632,13 +632,18 @@ export class CatRoomDO extends DurableObject<Env> {
     }
 
     // Optional private room passkey check (locks predictable room names against unauthorized visitors!)
+    const preDeviceId = sanitizeId(url.searchParams.get("deviceId"), 48);
     if (this.room.roomKeyHash) {
       const providedKeyHash = headerRoomKey ? await sha256Hex(`roomkey:${headerRoomKey}`) : "";
       if (!providedKeyHash || !safeTokenEqual(this.room.roomKeyHash, providedKeyHash)) {
         return new Response("Room passkey required", { status: 403 });
       }
-    } else if (headerRoomKey.length >= 8 && Object.keys(this.room.profiles).length === 0) {
+    } else if (
+      headerRoomKey.length >= 8 &&
+      (Object.keys(this.room.profiles).length === 0 || (preDeviceId && Boolean(this.room.profiles[preDeviceId])))
+    ) {
       this.room.roomKeyHash = await sha256Hex(`roomkey:${headerRoomKey}`);
+      this.persistState();
     }
 
     const deviceId = sanitizeId(url.searchParams.get("deviceId"), 48) || crypto.randomUUID();
