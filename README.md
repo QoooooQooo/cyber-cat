@@ -39,6 +39,8 @@ cyber-cat/
 ├── scripts/
 │   └── build-client.mjs      # esbuild minifier & bundler (client/ -> public/)
 ├── public/                   # Built minified static assets served by Workers Assets
+├── docs/
+│   └── PROTOCOL_V2.md        # Unified Web / Rust / ESP32 binary compressed & hardened v2 protocol spec
 ├── rust/                     # Ultra-low-memory Rust workspace (shared Desktop & ESP32 core)
 │   ├── crates/cyber-cat-core/    # #![no_std] zero-alloc renderer, AI, audio synth & 4-lang i18n
 │   └── crates/cyber-cat-desktop/ # ~10MB RAM native macOS AppKit pet with live WS room sync

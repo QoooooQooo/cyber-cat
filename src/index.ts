@@ -5,7 +5,7 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
-export type DeviceKind = "desktop" | "mobile";
+export type DeviceKind = "desktop" | "mobile" | "esp32";
 export type CatMood = "happy" | "purring" | "playful" | "sleepy" | "hungry" | "grumpy" | "curious";
 
 export interface DeviceInfo {
@@ -45,10 +45,12 @@ export interface CatMember {
 
 interface StoredCatProfile extends Omit<CatMember, "hostDeviceId" | "entryEdge" | "hasSprite" | "ageDays" | "growthScale"> {
   ownerToken?: string;
+  ownerTokenHash?: string;
 }
 
 interface PersistedRoomState {
   autoRoam: boolean;
+  roomKeyHash?: string;
   profiles: Record<string, StoredCatProfile>;
   locations?: Record<string, { hostDeviceId: string; entryEdge: "left" | "right" }>;
   updatedAt: number;
@@ -56,7 +58,8 @@ interface PersistedRoomState {
 
 interface SocketAttachment {
   deviceId: string;
-  sessionToken: string;
+  sessionTokenHash: string;
+  protoVersion: 1 | 2;
   kind: DeviceKind;
   label: string;
   country: string;
@@ -76,6 +79,20 @@ const RATE_MAX_MSGS = 30;
 const RATE_ABUSE_DISCONNECT = 80;
 const SPRITE_MIN_INTERVAL_MS = 400;
 const SUMMON_MIN_INTERVAL_MS = 3_000;
+const TRANSFER_MIN_INTERVAL_MS = 1_500;
+
+// CyberCat Binary Wire Protocol v2 constants (shared with Rust Desktop & ESP32!)
+const PROTO_MAGIC = 0xcc;
+const PROTO_V2 = 2;
+const BIN_HEADER_LEN = 7;
+const PACKED_CAT_LEN = 24;
+const OP_PING = 0x01;
+const OP_PONG = 0x02;
+const OP_SNAPSHOT_BIN = 0x10;
+const OP_INTERACT = 0x20;
+const OP_CHANGE_COLOR = 0x21;
+const OP_SUMMON = 0x22;
+const OP_TRANSFER_REQ = 0x23;
 
 const ALLOWED_MSG_TYPES = new Set([
   "ping",
@@ -98,6 +115,87 @@ function sanitizeCountry(raw: unknown): string {
   const cc = raw.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(cc) || cc === "XX" || cc === "T1") return "";
   return cc;
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  const arr = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < arr.length; i++) {
+    hex += arr[i].toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+function fnv1a64(str: string): bigint {
+  let h = 0xcbf29ce484222325n;
+  const bytes = new TextEncoder().encode(str);
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= BigInt(bytes[i]);
+    h = (h * 0x00000100000001b3n) & 0xffffffffffffffffn;
+  }
+  return h;
+}
+
+function moodToCode(mood: CatMood): number {
+  switch (mood) {
+    case "happy": return 1;
+    case "purring": return 2;
+    case "playful": return 3;
+    case "sleepy": return 4;
+    case "hungry": return 5;
+    default: return 0;
+  }
+}
+
+function encodeV2Frame(op: number, flags: number, seq: number, payload: Uint8Array): Uint8Array {
+  const out = new Uint8Array(BIN_HEADER_LEN + payload.length);
+  const dv = new DataView(out.buffer);
+  out[0] = PROTO_MAGIC;
+  out[1] = (flags & 0xf0) | PROTO_V2;
+  out[2] = op & 0xff;
+  dv.setUint16(3, seq & 0xffff, true);
+  dv.setUint16(5, payload.length & 0xffff, true);
+  out.set(payload, BIN_HEADER_LEN);
+  return out;
+}
+
+function encodeV2Snapshot(
+  autoRoam: boolean,
+  onlineDevices: number,
+  cats: CatMember[],
+  selfDeviceId: string,
+  seq: number
+): Uint8Array {
+  const n = Math.min(cats.length, 6);
+  const payload = new Uint8Array(3 + n * PACKED_CAT_LEN);
+  const dv = new DataView(payload.buffer);
+  payload[0] = autoRoam ? 1 : 0;
+  payload[1] = Math.min(255, Math.max(1, onlineDevices));
+  payload[2] = n;
+
+  for (let i = 0; i < n; i++) {
+    const c = cats[i];
+    const base = 3 + i * PACKED_CAT_LEN;
+    let cflags = 0;
+    if (c.ownerDeviceId === selfDeviceId) cflags |= 0x01;
+    if (c.hostDeviceId === selfDeviceId) cflags |= 0x02;
+    if (c.entryEdge === "right") cflags |= 0x04;
+    if (c.hasSprite) cflags |= 0x08;
+    dv.setBigUint64(base, fnv1a64(c.id), true);
+    payload[base + 8] = c.colorIdx & 0xff;
+    payload[base + 9] = cflags;
+    dv.setUint16(base + 10, (c.spriteRev || 0) & 0xffff, true);
+    dv.setUint32(base + 12, Math.max(1, c.ageDays || 1) >>> 0, true);
+    payload[base + 16] = c.country && c.country.length >= 2 ? c.country.charCodeAt(0) : 0;
+    payload[base + 17] = c.country && c.country.length >= 2 ? c.country.charCodeAt(1) : 0;
+    payload[base + 18] = moodToCode(c.mood);
+    payload[base + 19] = clamp(c.hunger);
+    payload[base + 20] = clamp(c.energy);
+    payload[base + 21] = clamp(c.affection);
+  }
+  return encodeV2Frame(OP_SNAPSHOT_BIN, 0x40, seq, payload);
 }
 
 function safeTokenEqual(a: string, b: string): boolean {
@@ -129,9 +227,31 @@ function isValidCustomSprite(raw: unknown): raw is string {
     return true;
   }
   if (raw.length > 65_536) return false;
-  // Strictly verify PNG or WebP magic byte prefixes in base64 payload (blocks SVG/HTML/JS!)
+  // Strictly verify PNG or WebP magic byte prefixes AND PNG IHDR dimensions <= 256x256 (blocks decompression bombs!)
   if (raw.startsWith("data:image/png;base64,iVBORw0KGgo")) {
-    return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw);
+    if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw)) return false;
+    try {
+      const b64Head = raw.slice("data:image/png;base64,".length, "data:image/png;base64,".length + 36);
+      const bin = atob(b64Head);
+      if (bin.length < 24) return false;
+      // PNG IHDR starts at byte 12 ("IHDR"), width at bytes 16..20, height at bytes 20..24 (big-endian)
+      if (bin.slice(12, 16) !== "IHDR") return false;
+      const w =
+        ((bin.charCodeAt(16) << 24) |
+          (bin.charCodeAt(17) << 16) |
+          (bin.charCodeAt(18) << 8) |
+          bin.charCodeAt(19)) >>>
+        0;
+      const h =
+        ((bin.charCodeAt(20) << 24) |
+          (bin.charCodeAt(21) << 16) |
+          (bin.charCodeAt(22) << 8) |
+          bin.charCodeAt(23)) >>>
+        0;
+      return w >= 1 && w <= 256 && h >= 1 && h <= 256;
+    } catch {
+      return false;
+    }
   }
   if (raw.startsWith("data:image/webp;base64,UklGR")) {
     return /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(raw);
@@ -187,8 +307,9 @@ export class CatRoomDO extends DurableObject<Env> {
   // Per-device sliding-window rate limiter (anti-flood / anti-abuse)
   private rateState = new Map<
     string,
-    { windowStart: number; count: number; lastSpriteAt: number; lastSummonAt: number }
+    { windowStart: number; count: number; lastSpriteAt: number; lastSummonAt: number; lastTransferAt: number }
   >();
+  private binSeq = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -207,6 +328,7 @@ export class CatRoomDO extends DurableObject<Env> {
           const parsed = JSON.parse(row.payload);
           this.room = {
             autoRoam: parsed.autoRoam ?? true,
+            roomKeyHash: typeof parsed.roomKeyHash === "string" ? parsed.roomKeyHash : undefined,
             profiles: parsed.profiles && typeof parsed.profiles === "object" ? parsed.profiles : {},
             locations: parsed.locations && typeof parsed.locations === "object" ? parsed.locations : {},
             updatedAt: parsed.updatedAt || Date.now(),
@@ -378,8 +500,8 @@ export class CatRoomDO extends DurableObject<Env> {
       this.locations.set(device.id, loc);
     }
 
-    // Never leak internal ownerToken; omit heavy base64 customSprite unless explicitly requested!
-    const { ownerToken: _omitToken, customSprite, ...publicProf } = prof;
+    // Never leak internal ownerToken/ownerTokenHash; omit heavy base64 customSprite unless explicitly requested!
+    const { ownerToken: _omitToken, ownerTokenHash: _omitHash, customSprite, ...publicProf } = prof;
     const member: CatMember = {
       ...publicProf,
       level: growth.stage,
@@ -413,10 +535,21 @@ export class CatRoomDO extends DurableObject<Env> {
 
   private broadcast(message: Record<string, unknown>, excludeWs?: WebSocket): void {
     const raw = JSON.stringify(message);
+    const isSnap = message.type === "snapshot" || message.type === "transfer";
+    const cats = isSnap && Array.isArray(message.cats) ? (message.cats as CatMember[]) : null;
+    const devCount = isSnap && Array.isArray(message.devices) ? message.devices.length : 1;
+    const autoRoam = Boolean(message.autoRoam);
+
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === excludeWs) continue;
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
       try {
-        ws.send(raw);
+        if (att?.protoVersion === 2 && cats) {
+          this.binSeq = (this.binSeq + 1) & 0xffff;
+          ws.send(encodeV2Snapshot(autoRoam, devCount, cats, att.deviceId, this.binSeq));
+        } else {
+          ws.send(raw);
+        }
       } catch {
         // Ignore broken sockets; close handler cleans them up.
       }
@@ -453,20 +586,38 @@ export class CatRoomDO extends DurableObject<Env> {
       });
     }
 
-    // Strict Same-Origin WebSocket handshake check (blocks CSWSH & non-browser origin bypass)
+    // Parse Sec-WebSocket-Protocol subprotocols first (keeps secret tokens & room keys OUT of URL logs!)
+    const protoHeader = request.headers.get("Sec-WebSocket-Protocol") || "";
+    const protos = protoHeader
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hasV2Proto = protos.includes("cybercat.v2");
+    const hasV1Proto = protos.includes("cybercat.v1");
+    const tokProto = protos.find((p) => p.startsWith("tok."));
+    const keyProto = protos.find((p) => p.startsWith("key."));
+    const devProto = protos.find((p) => p.startsWith("dev."));
+    const headerToken = tokProto ? sanitizeId(tokProto.slice(4), 64) : "";
+    const headerRoomKey = keyProto ? sanitizeId(keyProto.slice(4), 64) : "";
+    const isNativeHardware =
+      hasV2Proto && (devProto === "dev.esp32" || devProto === "dev.desktop") && headerToken.length >= 16;
+
+    // Strict Same-Origin WebSocket handshake check for browsers (blocks CSWSH);
+    // authenticated v2 native/ESP32 clients without Origin must provide a >=16-char token!
     const workerIsLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
     const origin = request.headers.get("Origin");
     if (!workerIsLocal) {
-      if (!origin) {
-        return new Response("Origin required", { status: 403 });
-      }
-      try {
-        const originUrl = new URL(origin);
-        if (originUrl.origin !== url.origin) {
-          return new Response("Forbidden origin", { status: 403 });
+      if (origin) {
+        try {
+          const originUrl = new URL(origin);
+          if (originUrl.origin !== url.origin) {
+            return new Response("Forbidden origin", { status: 403 });
+          }
+        } catch {
+          return new Response("Invalid origin", { status: 403 });
         }
-      } catch {
-        return new Response("Invalid origin", { status: 403 });
+      } else if (!isNativeHardware) {
+        return new Response("Origin or v2 device token required", { status: 403 });
       }
     } else if (origin) {
       try {
@@ -480,39 +631,58 @@ export class CatRoomDO extends DurableObject<Env> {
       }
     }
 
-    // Read private sessionToken from Sec-WebSocket-Protocol header (keeps token OUT of URL logs!)
-    const protoHeader = request.headers.get("Sec-WebSocket-Protocol") || "";
-    const protos = protoHeader
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const hasV1Proto = protos.includes("cybercat.v1");
-    const tokProto = protos.find((p) => p.startsWith("tok."));
-    const headerToken = tokProto ? sanitizeId(tokProto.slice(4), 64) : "";
+    // Optional private room passkey check (locks predictable room names against unauthorized visitors!)
+    if (this.room.roomKeyHash) {
+      const providedKeyHash = headerRoomKey ? await sha256Hex(`roomkey:${headerRoomKey}`) : "";
+      if (!providedKeyHash || !safeTokenEqual(this.room.roomKeyHash, providedKeyHash)) {
+        return new Response("Room passkey required", { status: 403 });
+      }
+    } else if (headerRoomKey.length >= 8 && Object.keys(this.room.profiles).length === 0) {
+      this.room.roomKeyHash = await sha256Hex(`roomkey:${headerRoomKey}`);
+    }
 
     const deviceId = sanitizeId(url.searchParams.get("deviceId"), 48) || crypto.randomUUID();
     const sessionToken = headerToken || crypto.randomUUID();
-    const kind: DeviceKind = url.searchParams.get("kind") === "mobile" ? "mobile" : "desktop";
-    const defaultLabel = kind === "mobile" ? "Phone" : "Desktop";
+    const sessionTokenHash = await sha256Hex(`tok:${sessionToken}`);
+    const rawKind = url.searchParams.get("kind");
+    const kind: DeviceKind =
+      rawKind === "esp32" || devProto === "dev.esp32"
+        ? "esp32"
+        : rawKind === "mobile"
+          ? "mobile"
+          : "desktop";
+    const defaultLabel = kind === "esp32" ? "ESP32" : kind === "mobile" ? "Phone" : "Desktop";
     const label = sanitizeText(url.searchParams.get("label"), 24) || defaultLabel;
     // Trusted 2-letter ISO country code injected solely by Worker entrypoint from request.cf.country
     const country = sanitizeCountry(request.headers.get("X-CF-Country"));
 
-    // Anti-impersonation: verify secret sessionToken against active socket & stored ownerToken!
+    // Anti-impersonation: verify SHA-256(sessionToken) against active socket & stored ownerTokenHash!
     const existingSockets = this.ctx.getWebSockets();
     const matchingSockets: WebSocket[] = [];
     for (const existing of existingSockets) {
       const att = existing.deserializeAttachment() as SocketAttachment | null;
       if (att?.deviceId === deviceId) {
-        if (att.sessionToken && !safeTokenEqual(att.sessionToken, sessionToken)) {
+        if (att.sessionTokenHash && !safeTokenEqual(att.sessionTokenHash, sessionTokenHash)) {
           return new Response("Device identity mismatch", { status: 403 });
         }
         matchingSockets.push(existing);
       }
     }
     const existingProf = this.room.profiles[deviceId];
-    if (existingProf?.ownerToken && !safeTokenEqual(existingProf.ownerToken, sessionToken)) {
-      return new Response("Device identity mismatch", { status: 403 });
+    if (existingProf) {
+      if (existingProf.ownerTokenHash) {
+        if (!safeTokenEqual(existingProf.ownerTokenHash, sessionTokenHash)) {
+          return new Response("Device identity mismatch", { status: 403 });
+        }
+      } else if (existingProf.ownerToken) {
+        // Legacy plaintext migration: verify once, then replace with SHA-256 hash!
+        if (!safeTokenEqual(existingProf.ownerToken, sessionToken)) {
+          return new Response("Device identity mismatch", { status: 403 });
+        }
+        existingProf.ownerTokenHash = sessionTokenHash;
+        delete existingProf.ownerToken;
+        this.persistState();
+      }
     }
 
     // Enforce per-room connection cap (prevents DoS room flooding)
@@ -535,9 +705,11 @@ export class CatRoomDO extends DurableObject<Env> {
     const [client, server] = Object.values(pair);
 
     this.ctx.acceptWebSocket(server);
+    const protoVersion: 1 | 2 = hasV2Proto ? 2 : 1;
     const attachment: SocketAttachment = {
       deviceId,
-      sessionToken,
+      sessionTokenHash,
+      protoVersion,
       kind,
       label,
       country,
@@ -545,7 +717,7 @@ export class CatRoomDO extends DurableObject<Env> {
     };
     server.serializeAttachment(attachment);
 
-    // Ensure profile exists and bind ownerToken so peers can never hijack this deviceId later
+    // Ensure profile exists and bind SHA-256 ownerTokenHash (never store plaintext token!)
     const activeDevices = this.getDevices();
     const selfDevice = activeDevices.find((d) => d.id === deviceId) || {
       id: deviceId,
@@ -556,8 +728,11 @@ export class CatRoomDO extends DurableObject<Env> {
     };
     this.ensureDeviceCat(selfDevice, activeDevices);
     const prof = this.room.profiles[deviceId];
-    if (prof && (!prof.ownerToken || prof.country !== country)) {
-      if (!prof.ownerToken) prof.ownerToken = sessionToken;
+    if (prof && (!prof.ownerTokenHash || prof.country !== country)) {
+      if (!prof.ownerTokenHash) {
+        prof.ownerTokenHash = sessionTokenHash;
+        delete prof.ownerToken;
+      }
       if (country) prof.country = country;
       this.persistState();
     }
@@ -567,36 +742,41 @@ export class CatRoomDO extends DurableObject<Env> {
       this.locations.set(deviceId, { hostDeviceId: deviceId, entryEdge: "left" });
     }
 
-    // Send full sprite-hydrated snapshot ONLY to the newly joined client;
-    // send ultra-lightweight delta snapshot (no base64 sprites!) to existing room peers!
+    // Send full sprite-hydrated snapshot (or compact v2 binary snapshot) to joining client
     const joinEvt = { kind: "device_joined", deviceId, label, country };
     try {
-      server.send(JSON.stringify(this.buildSnapshotPayload(joinEvt, undefined, true)));
+      if (protoVersion === 2) {
+        this.binSeq = (this.binSeq + 1) & 0xffff;
+        const allCats = this.getActiveCats(undefined, false);
+        server.send(encodeV2Snapshot(this.room.autoRoam, activeDevices.length, allCats, deviceId, this.binSeq));
+      } else {
+        server.send(JSON.stringify(this.buildSnapshotPayload(joinEvt, undefined, true)));
+      }
     } catch {
       // ignore
     }
     this.broadcast(this.buildSnapshotPayload(joinEvt, undefined, false), server);
 
     const respHeaders = new Headers();
-    if (hasV1Proto) respHeaders.set("Sec-WebSocket-Protocol", "cybercat.v1");
+    if (hasV2Proto) respHeaders.set("Sec-WebSocket-Protocol", "cybercat.v2");
+    else if (hasV1Proto) respHeaders.set("Sec-WebSocket-Protocol", "cybercat.v1");
     return new Response(null, { status: 101, webSocket: client, headers: respHeaders });
   }
 
   async webSocketMessage(ws: WebSocket, rawMessage: string | ArrayBuffer): Promise<void> {
-    // Reject non-string / oversized payloads before JSON.parse
-    if (typeof rawMessage !== "string" || rawMessage.length > MAX_WS_MSG_BYTES) return;
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (!att) return;
 
-    // Per-device rate limiting
+    // Sliding-window rate limiting across BOTH JSON (v1) and Binary (v2) frames
     const now = Date.now();
     let rl = this.rateState.get(att.deviceId);
     if (!rl || now - rl.windowStart > RATE_WINDOW_MS) {
       rl = {
         windowStart: now,
         count: 0,
-        lastSpriteAt: rl?.lastSpriteAt ?? 0,
-        lastSummonAt: rl?.lastSummonAt ?? 0,
+        lastSpriteAt: rl?.lastSpriteAt || 0,
+        lastSummonAt: rl?.lastSummonAt || 0,
+        lastTransferAt: rl?.lastTransferAt || 0,
       };
       this.rateState.set(att.deviceId, rl);
     }
@@ -606,6 +786,45 @@ export class CatRoomDO extends DurableObject<Env> {
       return;
     }
     if (rl.count > RATE_MAX_MSGS) return;
+
+    // Handle CyberCat Protocol v2 binary frames (`0xCC` header) from Rust Desktop & ESP32!
+    if (rawMessage instanceof ArrayBuffer) {
+      if (rawMessage.byteLength < BIN_HEADER_LEN || rawMessage.byteLength > 8192) return;
+      const bytes = new Uint8Array(rawMessage);
+      if (bytes[0] !== PROTO_MAGIC || (bytes[1] & 0x0f) !== PROTO_V2) return;
+      const op = bytes[2];
+      const dv = new DataView(rawMessage);
+      const seq = dv.getUint16(3, true);
+      const plen = dv.getUint16(5, true);
+      if (BIN_HEADER_LEN + plen > bytes.length) return;
+      const body = bytes.subarray(BIN_HEADER_LEN, BIN_HEADER_LEN + plen);
+
+      if (op === OP_PING) {
+        const pongBody = new Uint8Array(8);
+        new DataView(pongBody.buffer).setBigUint64(0, BigInt(now), true);
+        try { ws.send(encodeV2Frame(OP_PONG, 0, seq, pongBody)); } catch {}
+        return;
+      }
+
+      // Translate v2 binary opcodes cleanly into standard JSON command pipeline so v1 & v2 share 100% logic!
+      let translated: Record<string, unknown> | null = null;
+      if (op === OP_INTERACT && body.length >= 2) {
+        const acts = ["pet", "feed", "play", "wave", "nap"];
+        const zones = ["head", "chin", "belly"];
+        translated = { type: "interact", action: acts[body[0]] || "pet", zone: zones[body[1]] || "head" };
+      } else if (op === OP_CHANGE_COLOR && body.length >= 1) {
+        translated = { type: "change_color", colorIdx: body[0] % COLOR_COUNT };
+      } else if (op === OP_SUMMON) {
+        translated = { type: "summon", reason: "summon" };
+      } else if (op === OP_TRANSFER_REQ && body.length >= 1) {
+        translated = { type: "transfer", exitEdge: body[0] ? "right" : "left", reason: "manual" };
+      }
+      if (!translated) return;
+      rawMessage = JSON.stringify(translated);
+    }
+
+    // Reject non-string / oversized JSON payloads before JSON.parse
+    if (typeof rawMessage !== "string" || rawMessage.length > MAX_WS_MSG_BYTES) return;
 
     let parsed: unknown;
     try {
@@ -789,9 +1008,11 @@ export class CatRoomDO extends DurableObject<Env> {
       }
 
       case "transfer": {
+        if (now - rl.lastTransferAt < TRANSFER_MIN_INTERVAL_MS) return;
         const requestedCatId = sanitizeId(msg.catId, 60);
         const exitEdge = msg.exitEdge === "left" ? "left" : "right";
         const reason = typeof msg.reason === "string" && ALLOWED_REASONS.has(msg.reason) ? msg.reason : "manual";
+        rl.lastTransferAt = now;
 
         // Find the cat to transfer: specific catId (must currently reside on sender's screen!), or sender's cat
         let movingCat = requestedCatId

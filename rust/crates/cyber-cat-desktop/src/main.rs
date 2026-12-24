@@ -92,18 +92,33 @@ fn load_or_create_age_days() -> u32 {
     1
 }
 
+fn write_private_file(path: &PathBuf, content: &str) {
+    let _ = fs::write(path, content);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+}
+
 fn load_or_create_identity(seed_mix: u64) -> (String, String) {
     if let Some(path) = home_file(".cyber_cat_rs_identity") {
         if let Ok(text) = fs::read_to_string(&path) {
             if let Some((dev, tok)) = text.trim().split_once(':') {
-                if dev.len() >= 6 && tok.len() >= 12 {
+                if dev.len() >= 6 && tok.len() >= 16 {
+                    // Enforce 0600 permissions even on pre-existing identity files
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+                    }
                     return (dev.to_string(), tok.to_string());
                 }
             }
         }
         let dev = format!("mac_{}", random_hex(seed_mix, 12));
         let tok = random_hex(seed_mix.wrapping_mul(6364136223846793005), 32);
-        let _ = fs::write(&path, format!("{}:{}", dev, tok));
+        write_private_file(&path, &format!("{}:{}", dev, tok));
         return (dev, tok);
     }
     (

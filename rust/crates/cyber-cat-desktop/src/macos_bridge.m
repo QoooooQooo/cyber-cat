@@ -573,13 +573,16 @@ static inline uint16_t rgba_to_rgb565_nonzero(uint8_t r, uint8_t g, uint8_t b) {
 
 /// Decode a web hand-drawn custom cat (`data:image/png;base64,...`, 4-part RIG_MAGIC atlas OR legacy 256x256)
 /// into a crisp bottom-aligned 48x48 RGB565 buffer (zero external crates, exact hand-drawn colors!).
+/// Includes strict size & dimension bounds checks against PNG decompression bombs.
 static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 * 48]) {
     if (![dataUrl isKindOfClass:[NSString class]]) return NO;
+    // Security guard: reject oversized payloads before base64 decoding
+    if (dataUrl.length > 72000) return NO;
     NSRange comma = [dataUrl rangeOfString:@","];
     if (comma.location == NSNotFound) return NO;
     NSString *b64 = [dataUrl substringFromIndex:comma.location + 1];
     NSData *imgBytes = [[NSData alloc] initWithBase64EncodedString:b64 options:NSDataBase64DecodingIgnoreUnknownCharacters];
-    if (!imgBytes || imgBytes.length < 24) return NO;
+    if (!imgBytes || imgBytes.length < 24 || imgBytes.length > 56000) return NO;
 
     NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:imgBytes];
     if (!rep) {
@@ -591,6 +594,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     }
     CGImageRef cgImg = [rep CGImage];
     if (!cgImg) return NO;
+    // Security guard: block PNG decompression bombs claiming huge dimensions
+    size_t imgW = CGImageGetWidth(cgImg);
+    size_t imgH = CGImageGetHeight(cgImg);
+    if (imgW == 0 || imgH == 0 || imgW > 512 || imgH > 512) return NO;
 
     // 1. Render decoded PNG into a 256x256 straight-alpha-friendly RGBA buffer
     const int A = 256;
@@ -750,7 +757,18 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     rust_set_cat_sprite(h, NULL, 0);
 }
 
+- (void)sendWsDict:(NSDictionary *)dict {
+    if (!dict) return;
+    NSError *err = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:&err];
+    if (err || !data) return;
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (json) [self sendWsJson:json];
+}
+
 - (void)handleWsMessage:(NSString *)text {
+    // Security guard: cap incoming WS frame size before JSON parsing
+    if (!text || text.length > 85000) return;
     NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
     if (!data) return;
     NSError *err = nil;
@@ -800,8 +818,7 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
                 NSNumber *cachedRev = self.spriteRevMap[cid];
                 if ((!cachedRev || cachedRev.integerValue < rev) && ![self.pendingSpriteReqs containsObject:cid]) {
                     [self.pendingSpriteReqs addObject:cid];
-                    NSString *reqJson = [NSString stringWithFormat:@"{\"type\":\"get_sprite\",\"catId\":\"%@\"}", cid];
-                    [self sendWsJson:reqJson];
+                    [self sendWsDict:@{ @"type": @"get_sprite", @"catId": cid }];
                 }
             } else {
                 if (self.spriteRevMap[cid] != nil) {

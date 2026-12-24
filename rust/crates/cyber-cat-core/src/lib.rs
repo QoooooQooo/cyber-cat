@@ -14,6 +14,7 @@ pub mod audio;
 pub mod cat;
 pub mod gfx;
 pub mod i18n;
+pub mod proto;
 pub mod scene;
 
 pub use audio::SoundKind;
