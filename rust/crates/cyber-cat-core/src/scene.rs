@@ -283,6 +283,43 @@ impl World {
         self.slots.iter().filter(|s| s.active).count()
     }
 
+    /// Returns true when high-motion animation is happening (18 FPS); false when calm/sleeping (9 FPS) to save CPU!
+    pub fn is_high_motion(&self) -> bool {
+        if self.fish.active || self.visitor.kind != VisitorKind::None || self.social.kind != SocialKind::None {
+            return true;
+        }
+        if self.yarn.vx_fp.abs() > 8 || self.yarn.vy_fp.abs() > 8 {
+            return true;
+        }
+        if self.particles.iter().any(|p| p.active) {
+            return true;
+        }
+        for s in &self.slots {
+            if !s.active {
+                continue;
+            }
+            if s.entering
+                || s.cat.tumble_timer_ms > 0
+                || s.cat.vx_milli.abs() > 10
+                || s.cat.y_px != 0
+                || matches!(
+                    s.cat.pose,
+                    CatPose::Walk
+                        | CatPose::Zoomies
+                        | CatPose::Tumble
+                        | CatPose::Fight
+                        | CatPose::Dance
+                        | CatPose::PoopBury
+                        | CatPose::Scratch
+                        | CatPose::Wiggle
+                )
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Synchronize the currently hosted cats on this screen from a room snapshot or transfer!
     pub fn sync_room_cats(&mut self, incoming: &[RemoteCatInfo], online_devices: u8, auto_roam: bool) {
         self.room_connected = true;

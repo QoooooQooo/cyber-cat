@@ -469,6 +469,7 @@ pub extern "C" fn rust_tick_and_render(
     dt_ms: u32,
     out_rgba: *mut *const u8,
     out_transparent: *mut i32,
+    out_next_interval_ms: *mut u32,
 ) {
     let mut roam_exit: Option<u8> = None;
     APP.with(|cell| {
@@ -480,13 +481,18 @@ pub extern "C" fn rust_tick_and_render(
             app.fb.clear();
             app.world.render(&mut app.fb);
             app.fb
-                .blit_rgba_with_glow(&mut app.rgba, app.world.transparent_mode);
+                .blit_bgra_with_glow(&mut app.rgba, app.world.transparent_mode);
+            // Adaptive frame pacing: 18 FPS (~55ms) during motion, 9 FPS (~110ms) when calm/sleeping!
+            let next_ms: u32 = if app.world.is_high_motion() { 55 } else { 110 };
             unsafe {
                 if !out_rgba.is_null() {
                     *out_rgba = app.rgba.as_ptr();
                 }
                 if !out_transparent.is_null() {
                     *out_transparent = if app.world.transparent_mode { 1 } else { 0 };
+                }
+                if !out_next_interval_ms.is_null() {
+                    *out_next_interval_ms = next_ms;
                 }
             }
         }

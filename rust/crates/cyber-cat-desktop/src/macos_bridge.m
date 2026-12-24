@@ -1,7 +1,9 @@
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
+#import <IOSurface/IOSurface.h>
 #include <stdint.h>
+#include <string.h>
 #include <math.h>
 
 typedef struct {
@@ -18,7 +20,7 @@ typedef struct {
 } RemoteCatInfoC;
 
 // Rust callbacks
-extern void rust_tick_and_render(uint32_t dt_ms, const uint8_t **out_rgba, int32_t *out_transparent);
+extern void rust_tick_and_render(uint32_t dt_ms, const uint8_t **out_rgba, int32_t *out_transparent, uint32_t *out_next_interval_ms);
 extern void rust_on_click(int32_t nx_milli, int32_t ny_milli);
 extern void rust_on_feed_at(int32_t nx_milli);
 extern void rust_on_shake(int32_t dir);
@@ -122,7 +124,7 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 - (void)refreshBorderStyle:(BOOL)transparent;
 @end
 
-@interface CyberCatAppDelegate : NSObject <NSApplicationDelegate, NSURLSessionWebSocketDelegate, NSMenuDelegate>
+@interface CyberCatAppDelegate : NSObject <NSApplicationDelegate, NSURLSessionWebSocketDelegate, NSMenuDelegate, NSSoundDelegate>
 @property (nonatomic, strong) CyberCatWindow *window;
 @property (nonatomic, strong) CyberCatView *catView;
 @property (nonatomic, strong) NSStatusItem *statusItem;
@@ -130,13 +132,16 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @property (nonatomic, strong) NSMenuItem *statusMenuItem;
 @property (nonatomic, strong) NSMenuItem *statsHeaderItem;
 @property (nonatomic, strong) NSMenuItem *statsBarsItem;
+@property (nonatomic, strong) NSMenuItem *lockMenuItem;
+@property (nonatomic, strong) NSMenuItem *soundMenuItem;
 @property (nonatomic, strong) NSTimer *frameTimer;
 @property (nonatomic, strong) NSTimer *pingTimer;
 @property (nonatomic, strong) NSURLSession *wsSession;
 @property (nonatomic, strong) NSURLSessionWebSocketTask *wsTask;
-@property (nonatomic, assign) CGColorSpaceRef colorSpace;
+@property (nonatomic, assign) IOSurfaceRef pixelSurface;
 @property (nonatomic, assign) CFAbsoluteTime lastTick;
 @property (nonatomic, assign) int32_t lastTransparent;
+@property (nonatomic, assign) uint32_t currentIntervalMs;
 @property (nonatomic, assign) BOOL useOsLocale;
 @property (nonatomic, copy) NSString *roomCode;
 @property (nonatomic, copy) NSString *serverUrl;
@@ -403,13 +408,13 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
     [menu addItem:[self makeItem:STR_MENU_SIZE_MEDIUM action:@selector(actSize320:)]];
     [menu addItem:[self makeItem:STR_MENU_SIZE_LARGE action:@selector(actSize400:)]];
 
-    NSMenuItem *lockItem = [self makeItem:STR_MENU_CLICK_THROUGH action:@selector(actClickThrough:)];
-    lockItem.state = self.clickThrough ? NSControlStateValueOn : NSControlStateValueOff;
-    [menu addItem:lockItem];
+    self.lockMenuItem = [self makeItem:STR_MENU_CLICK_THROUGH action:@selector(actClickThrough:)];
+    self.lockMenuItem.state = self.clickThrough ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:self.lockMenuItem];
 
-    NSMenuItem *soundItem = [self makeItem:STR_MENU_SOUND action:@selector(actToggleSound:)];
-    soundItem.state = rust_get_sound_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
-    [menu addItem:soundItem];
+    self.soundMenuItem = [self makeItem:STR_MENU_SOUND action:@selector(actToggleSound:)];
+    self.soundMenuItem.state = rust_get_sound_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:self.soundMenuItem];
     [menu addItem:[NSMenuItem separatorItem]];
 
     NSMenuItem *langRoot = [[NSMenuItem alloc] initWithTitle:T(STR_MENU_LANG) action:nil keyEquivalent:@""];
@@ -676,7 +681,15 @@ didOpenWithProtocol:(NSString *)protocol {
         }
     }
 
-    self.colorSpace = CGColorSpaceCreateDeviceRGB();
+    // Allocate ONE single reusable 240x240 BGRA IOSurface (230 KB total, ZERO per-frame allocations!)
+    NSDictionary *surfProps = @{
+        (__bridge NSString *)kIOSurfaceWidth: @(kPixelSize),
+        (__bridge NSString *)kIOSurfaceHeight: @(kPixelSize),
+        (__bridge NSString *)kIOSurfaceBytesPerElement: @(4),
+        (__bridge NSString *)kIOSurfaceBytesPerRow: @(kPixelSize * 4),
+        (__bridge NSString *)kIOSurfacePixelFormat: @((uint32_t)'BGRA'),
+    };
+    self.pixelSurface = IOSurfaceCreate((__bridge CFDictionaryRef)surfProps);
     self.lastTransparent = -1;
     self.onlineCount = 1;
 
@@ -715,10 +728,21 @@ didOpenWithProtocol:(NSString *)protocol {
     self.catView = [[CyberCatView alloc] initWithFrame:NSMakeRect(0, 0, winSize, winSize)];
     self.catView.wantsLayer = YES;
     self.catView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    // 1.0 contentsScale avoids 4x Retina GPU backing store for 240x240 pixel art!
+    self.catView.layer.contentsScale = 1.0;
     self.catView.layer.magnificationFilter = kCAFilterNearest;
     self.catView.layer.minificationFilter = kCAFilterNearest;
     self.catView.layer.contentsGravity = kCAGravityResizeAspect;
     self.catView.layer.backgroundColor = [NSColor clearColor].CGColor;
+    // Disable ALL implicit CoreAnimation cross-fade transitions so old CGImages are freed immediately!
+    self.catView.layer.actions = @{
+        @"contents": [NSNull null],
+        @"bounds": [NSNull null],
+        @"position": [NSNull null],
+        @"cornerRadius": [NSNull null],
+        @"borderWidth": [NSNull null],
+        @"borderColor": [NSNull null],
+    };
     self.catView.appDelegateRef = self;
 
     self.window.contentView = self.catView;
@@ -730,12 +754,7 @@ didOpenWithProtocol:(NSString *)protocol {
     [self rebuildMenus];
 
     self.lastTick = CFAbsoluteTimeGetCurrent();
-    self.frameTimer = [NSTimer scheduledTimerWithTimeInterval:0.040
-                                                       target:self
-                                                     selector:@selector(onFrame:)
-                                                     userInfo:nil
-                                                      repeats:YES];
-    [[NSRunLoop currentRunLoop] addTimer:self.frameTimer forMode:NSRunLoopCommonModes];
+    [self scheduleTimerMs:55];
     [self onFrame:nil];
 
     // 25s heartbeat ping to keep WebSocket alive through home routers / NAT
@@ -744,9 +763,25 @@ didOpenWithProtocol:(NSString *)protocol {
                                                     selector:@selector(onPing:)
                                                     userInfo:nil
                                                      repeats:YES];
+    self.pingTimer.tolerance = 3.0;
     [[NSRunLoop currentRunLoop] addTimer:self.pingTimer forMode:NSRunLoopCommonModes];
 
     [self connectRoom];
+}
+
+- (void)scheduleTimerMs:(uint32_t)intervalMs {
+    if (self.currentIntervalMs == intervalMs && self.frameTimer) return;
+    self.currentIntervalMs = intervalMs;
+    [self.frameTimer invalidate];
+    NSTimeInterval sec = (NSTimeInterval)intervalMs / 1000.0;
+    self.frameTimer = [NSTimer scheduledTimerWithTimeInterval:sec
+                                                       target:self
+                                                     selector:@selector(onFrame:)
+                                                     userInfo:nil
+                                                      repeats:YES];
+    // Allow OS timer coalescing so CPU stays in deep idle states
+    self.frameTimer.tolerance = sec * 0.25;
+    [[NSRunLoop currentRunLoop] addTimer:self.frameTimer forMode:NSRunLoopCommonModes];
 }
 
 - (void)onPing:(NSTimer *)timer {
@@ -758,37 +793,48 @@ didOpenWithProtocol:(NSString *)protocol {
         CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
         uint32_t dt_ms = (uint32_t)((now - self.lastTick) * 1000.0);
         if (dt_ms == 0) dt_ms = 16;
-        if (dt_ms > 80) dt_ms = 80;
+        if (dt_ms > 140) dt_ms = 140;
         self.lastTick = now;
 
         const uint8_t *rgba = NULL;
         int32_t transparent = 1;
-        rust_tick_and_render(dt_ms, &rgba, &transparent);
+        uint32_t nextIntervalMs = 55;
+        rust_tick_and_render(dt_ms, &rgba, &transparent, &nextIntervalMs);
         if (!rgba) return;
+
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
 
         if (transparent != self.lastTransparent) {
             self.lastTransparent = transparent;
             [self.catView refreshBorderStyle:(transparent != 0)];
         }
 
-        size_t byteLen = (size_t)kPixelSize * (size_t)kPixelSize * 4;
-        CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, rgba, byteLen, NULL);
-        CGImageRef img = CGImageCreate(
-            kPixelSize,
-            kPixelSize,
-            8,
-            32,
-            kPixelSize * 4,
-            self.colorSpace,
-            kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast,
-            provider,
-            NULL,
-            false,
-            kCGRenderingIntentDefault
-        );
-        self.catView.layer.contents = (__bridge id)img;
-        CGImageRelease(img);
-        CGDataProviderRelease(provider);
+        if (self.pixelSurface) {
+            IOSurfaceLock(self.pixelSurface, 0, NULL);
+            uint8_t *dst = (uint8_t *)IOSurfaceGetBaseAddress(self.pixelSurface);
+            size_t dstStride = IOSurfaceGetBytesPerRow(self.pixelSurface);
+            size_t srcStride = (size_t)kPixelSize * 4;
+            if (dst) {
+                if (dstStride == srcStride) {
+                    memcpy(dst, rgba, srcStride * (size_t)kPixelSize);
+                } else {
+                    for (int y = 0; y < kPixelSize; y++) {
+                        memcpy(dst + (size_t)y * dstStride, rgba + (size_t)y * srcStride, srcStride);
+                    }
+                }
+            }
+            IOSurfaceUnlock(self.pixelSurface, 0, NULL);
+            // Re-bind the SAME single IOSurface (0 bytes allocated, 0 CGImage cache!)
+            self.catView.layer.contents = nil;
+            self.catView.layer.contents = (__bridge id)self.pixelSurface;
+        }
+
+        [CATransaction commit];
+
+        if (nextIntervalMs != self.currentIntervalMs) {
+            [self scheduleTimerMs:nextIntervalMs];
+        }
     }
 }
 
@@ -831,12 +877,18 @@ didOpenWithProtocol:(NSString *)protocol {
     self.window.backgroundColor = self.clickThrough
         ? [NSColor clearColor]
         : [NSColor colorWithCalibratedWhite:0.0 alpha:0.01];
-    [self rebuildMenus];
+    self.lockMenuItem.state = self.clickThrough ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 - (void)toggleSound {
-    rust_toggle_sound();
-    [self rebuildMenus];
+    int32_t enabled = rust_toggle_sound();
+    self.soundMenuItem.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+- (void)sound:(NSSound *)sound didFinishPlaying:(BOOL)flag {
+    if (self.activeSound == sound) {
+        self.activeSound = nil;
+    }
 }
 
 - (void)playWavData:(const uint8_t *)bytes length:(size_t)len {
@@ -847,6 +899,7 @@ didOpenWithProtocol:(NSString *)protocol {
         if (self.activeSound && self.activeSound.isPlaying) {
             [self.activeSound stop];
         }
+        snd.delegate = self;
         self.activeSound = snd;
         [snd play];
     }
@@ -873,9 +926,9 @@ didOpenWithProtocol:(NSString *)protocol {
     [self.frameTimer invalidate];
     [self.pingTimer invalidate];
     [self.wsTask cancelWithCloseCode:NSURLSessionWebSocketCloseCodeGoingAway reason:nil];
-    if (self.colorSpace) {
-        CGColorSpaceRelease(self.colorSpace);
-        self.colorSpace = NULL;
+    if (self.pixelSurface) {
+        CFRelease(self.pixelSurface);
+        self.pixelSurface = NULL;
     }
 }
 

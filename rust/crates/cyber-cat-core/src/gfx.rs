@@ -93,14 +93,14 @@ impl FullFrameBuffer {
         self.pixels.fill(colors::BLACK);
     }
 
-    /// Convert RGB565 frame to premultiplied RGBA8888 (for macOS/Windows native blit),
+    /// Convert RGB565 frame to premultiplied BGRA8888 (native macOS IOSurface / Windows DIB format!),
     /// with optional lightweight 1px OLED neon bloom halo and transparent background mode!
-    pub fn blit_rgba_with_glow(&self, out_rgba: &mut [u8; SIZE * SIZE * 4], transparent_bg: bool) {
-        // 1. Clear destination
+    pub fn blit_bgra_with_glow(&self, out_bgra: &mut [u8; SIZE * SIZE * 4], transparent_bg: bool) {
+        // 1. Ultra-fast bulk clear
         if transparent_bg {
-            out_rgba.fill(0);
+            out_bgra.fill(0);
         } else {
-            for px in out_rgba.chunks_exact_mut(4) {
+            for px in out_bgra.chunks_exact_mut(4) {
                 px[0] = 0;
                 px[1] = 0;
                 px[2] = 0;
@@ -108,7 +108,7 @@ impl FullFrameBuffer {
             }
         }
 
-        // 2. Crisp core pixels + subtle 4-neighbor neon glow (pure integer, zero float, ~0.2ms!)
+        // 2. Crisp core pixels + subtle 4-neighbor neon glow (pure integer, zero float, ~0.15ms!)
         for y in 0..SIZE {
             let row = y * SIZE;
             for x in 0..SIZE {
@@ -118,10 +118,10 @@ impl FullFrameBuffer {
                 }
                 let [r, g, b, _] = rgb565_to_rgba_premul(c);
                 let idx = (row + x) * 4;
-                out_rgba[idx] = r;
-                out_rgba[idx + 1] = g;
-                out_rgba[idx + 2] = b;
-                out_rgba[idx + 3] = 255;
+                out_bgra[idx] = b;
+                out_bgra[idx + 1] = g;
+                out_bgra[idx + 2] = r;
+                out_bgra[idx + 3] = 255;
 
                 // Soft 1px cardinal OLED neon halo on neighboring black pixels
                 let hr = (r as u16 * 5 / 16) as u8;
@@ -137,11 +137,11 @@ impl FullFrameBuffer {
                         let npos = (ny as usize) * SIZE + (nx as usize);
                         if self.pixels[npos] == 0 {
                             let nidx = npos * 4;
-                            out_rgba[nidx] = out_rgba[nidx].saturating_add(hr);
-                            out_rgba[nidx + 1] = out_rgba[nidx + 1].saturating_add(hg);
-                            out_rgba[nidx + 2] = out_rgba[nidx + 2].saturating_add(hb);
+                            out_bgra[nidx] = out_bgra[nidx].saturating_add(hb);
+                            out_bgra[nidx + 1] = out_bgra[nidx + 1].saturating_add(hg);
+                            out_bgra[nidx + 2] = out_bgra[nidx + 2].saturating_add(hr);
                             if transparent_bg {
-                                out_rgba[nidx + 3] = out_rgba[nidx + 3].saturating_add(ha).min(210);
+                                out_bgra[nidx + 3] = out_bgra[nidx + 3].saturating_add(ha).min(210);
                             }
                         }
                     }

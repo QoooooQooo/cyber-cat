@@ -1158,23 +1158,42 @@
   // Client-side revision-indexed sprite cache (eliminates 64KB base64 sprites from routine WS frames!)
   const spriteCache = new Map(); // catId -> { rev, dataUrl }
   const pendingSpriteReqs = new Set();
+  let lastOwnSpriteSyncAt = 0;
 
   function hydrateCatsFromSpriteCache(cats) {
+    const localOwnSprite = localStorage.getItem("cybercat_custom_sprite");
+    const hasLocalOwn = isValidSprite(localOwnSprite);
+
     for (const c of cats) {
       const rev = typeof c.spriteRev === "number" ? c.spriteRev : 0;
-      if (c.customSprite !== undefined) {
-        spriteCache.set(c.id, { rev, dataUrl: c.customSprite || null });
+      const isOwn = c.id === myCatId;
+
+      if (c.customSprite) {
+        spriteCache.set(c.id, { rev, dataUrl: c.customSprite });
         pendingSpriteReqs.delete(c.id);
       } else if (c.hasSprite) {
         const cached = spriteCache.get(c.id);
-        if (cached && cached.rev >= rev) {
+        if (cached && cached.rev >= rev && cached.dataUrl) {
           c.customSprite = cached.dataUrl;
+        } else if (isOwn && hasLocalOwn) {
+          c.customSprite = localOwnSprite;
+          spriteCache.set(c.id, { rev, dataUrl: localOwnSprite });
         } else {
           c.customSprite = cached ? cached.dataUrl : null;
           if (!pendingSpriteReqs.has(c.id)) {
             pendingSpriteReqs.add(c.id);
             sendWS({ type: "get_sprite", catId: c.id });
           }
+        }
+      } else if (isOwn && hasLocalOwn) {
+        // Never let a stale join/in-flight snapshot wipe the user's own hand-drawn cat!
+        c.customSprite = localOwnSprite;
+        c.hasSprite = true;
+        spriteCache.set(c.id, { rev: Math.max(rev, 1), dataUrl: localOwnSprite });
+        const now = Date.now();
+        if (now - lastOwnSpriteSyncAt > 2000) {
+          lastOwnSpriteSyncAt = now;
+          sendWS({ type: "set_custom_sprite", sprite: localOwnSprite });
         }
       } else {
         c.customSprite = null;
