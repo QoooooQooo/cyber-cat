@@ -20,8 +20,27 @@ typedef struct {
     uint8_t affection;
 } RemoteCatInfoC;
 
+typedef struct {
+    uint64_t id_hash;
+    int32_t screen_x;
+    int32_t screen_y;
+    int8_t facing;
+    uint8_t pose;
+    int32_t walk_phase_mrad;
+    int32_t growth_permille;
+    uint32_t t_ms;
+    uint8_t has_hd_sprite;
+} CatRenderStateC;
+
 // Rust callbacks
-extern void rust_tick_and_render(uint32_t dt_ms, const uint8_t **out_rgba, int32_t *out_transparent, uint32_t *out_next_interval_ms);
+extern void rust_tick_and_render(
+    uint32_t dt_ms,
+    const uint8_t **out_rgba,
+    int32_t *out_transparent,
+    uint32_t *out_next_interval_ms,
+    CatRenderStateC *out_cats,
+    size_t *out_cats_len
+);
 extern void rust_on_click(int32_t nx_milli, int32_t ny_milli);
 extern void rust_on_feed_at(int32_t nx_milli);
 extern void rust_on_shake(int32_t dir);
@@ -33,6 +52,7 @@ extern const char *rust_get_str(uint8_t str_id);
 extern void rust_save_room_config(const char *room_cstr, const char *room_key_cstr, const char *device_label_cstr, const char *server_cstr);
 extern void rust_room_sync(const RemoteCatInfoC *cats, size_t len, uint8_t online_devices, uint8_t auto_roam);
 extern void rust_set_cat_sprite(uint64_t id_hash, const uint16_t *pixels, size_t len);
+extern void rust_set_cat_hd_sprite(uint64_t id_hash, int32_t enabled);
 extern void rust_room_offline(void);
 extern void rust_save_window_pos(double x, double y);
 extern int32_t rust_load_window_pos(double *out_x, double *out_y);
@@ -101,6 +121,43 @@ static uint64_t fnv1a_hash(const char *s) {
 }
 
 static const int kPixelSize = 240;
+static const int kRetinaScale = 2;
+static const int kSurfaceSize = 480;
+
+@interface HdCatSprite : NSObject
+@property (nonatomic, assign) BOOL isRig4;
+@property (nonatomic, assign) CGImageRef singleImg;
+@property (nonatomic, assign) CGImageRef bodyImg;
+@property (nonatomic, assign) CGImageRef headImg;
+@property (nonatomic, assign) CGImageRef tailImg;
+@property (nonatomic, assign) CGImageRef hindImg;
+@property (nonatomic, assign) CGImageRef frontImg;
+@property (nonatomic, assign) CGFloat anchorX;
+@property (nonatomic, assign) CGFloat anchorY;
+@property (nonatomic, assign) CGFloat unionW;
+@property (nonatomic, assign) CGFloat unionH;
+@property (nonatomic, assign) CGFloat bodyCx;
+@property (nonatomic, assign) CGFloat bodyCy;
+@property (nonatomic, assign) CGFloat headPx;
+@property (nonatomic, assign) CGFloat headPy;
+@property (nonatomic, assign) CGFloat tailPx;
+@property (nonatomic, assign) CGFloat tailPy;
+@property (nonatomic, assign) CGFloat hindPx;
+@property (nonatomic, assign) CGFloat hindPy;
+@property (nonatomic, assign) CGFloat frontPx;
+@property (nonatomic, assign) CGFloat frontPy;
+@end
+
+@implementation HdCatSprite
+- (void)dealloc {
+    if (_singleImg) CGImageRelease(_singleImg);
+    if (_bodyImg) CGImageRelease(_bodyImg);
+    if (_headImg) CGImageRelease(_headImg);
+    if (_tailImg) CGImageRelease(_tailImg);
+    if (_hindImg) CGImageRelease(_hindImg);
+    if (_frontImg) CGImageRelease(_frontImg);
+}
+@end
 
 @class CyberCatAppDelegate;
 static __weak CyberCatAppDelegate *gDelegate = nil;
@@ -143,6 +200,8 @@ static __weak CyberCatAppDelegate *gDelegate = nil;
 @property (nonatomic, strong) NSURLSession *wsSession;
 @property (nonatomic, strong) NSURLSessionWebSocketTask *wsTask;
 @property (nonatomic, assign) IOSurfaceRef pixelSurface;
+@property (nonatomic, assign) CGColorSpaceRef srgbSpace;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, HdCatSprite *> *hdSprites;
 @property (nonatomic, assign) CFAbsoluteTime lastTick;
 @property (nonatomic, assign) int32_t lastTransparent;
 @property (nonatomic, assign) uint32_t currentIntervalMs;
@@ -591,59 +650,194 @@ didOpenWithProtocol:(NSString *)protocol {
     }];
 }
 
-static inline uint16_t rgba_to_rgb565_nonzero(uint8_t r, uint8_t g, uint8_t b) {
-    uint16_t c = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-    return c == 0 ? 0x0841 : c; // Keep painted dark strokes visible (0x0000 = transparent)
+static CGImageRef createCGImageFromRGBA(const uint8_t *rgba, int w, int h, CGColorSpaceRef srgb) {
+    if (!rgba || w <= 0 || h <= 0) return NULL;
+    size_t byteLen = (size_t)w * (size_t)h * 4;
+    CFDataRef data = CFDataCreate(kCFAllocatorDefault, rgba, (CFIndex)byteLen);
+    if (!data) return NULL;
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData(data);
+    CFRelease(data);
+    if (!provider) return NULL;
+    CGImageRef img = CGImageCreate(
+        (size_t)w, (size_t)h, 8, 32, (size_t)w * 4, srgb,
+        kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast,
+        provider, NULL, true, kCGRenderingIntentDefault
+    );
+    CGDataProviderRelease(provider);
+    return img;
+}
+
+static void extractMask64(const uint8_t *rgba128, uint8_t mask[64 * 64], int *outCnt, double *outCx, double *outCy) {
+    memset(mask, 0, 64 * 64);
+    double sx = 0, sy = 0;
+    int cnt = 0;
+    for (int gy = 0; gy < 64; gy++) {
+        for (int gx = 0; gx < 64; gx++) {
+            int x0 = gx * 2, y0 = gy * 2;
+            uint8_t a0 = rgba128[(y0 * 128 + x0) * 4 + 3];
+            uint8_t a1 = rgba128[(y0 * 128 + x0 + 1) * 4 + 3];
+            uint8_t a2 = rgba128[((y0 + 1) * 128 + x0) * 4 + 3];
+            uint8_t a3 = rgba128[((y0 + 1) * 128 + x0 + 1) * 4 + 3];
+            if (a0 > 24 || a1 > 24 || a2 > 24 || a3 > 24) {
+                mask[gy * 64 + gx] = 1;
+                sx += (double)(x0 + 1);
+                sy += (double)(y0 + 1);
+                cnt++;
+            }
+        }
+    }
+    *outCnt = cnt;
+    *outCx = cnt > 0 ? sx / (double)cnt : 64.0;
+    *outCy = cnt > 0 ? sy / (double)cnt : 64.0;
+}
+
+static void findContactJoint64(
+    const uint8_t *partMask,
+    const uint8_t *bodyMask,
+    double fallbackX,
+    double fallbackY,
+    CGFloat *outPx,
+    CGFloat *outPy
+) {
+    if (!partMask || !bodyMask) {
+        *outPx = (CGFloat)fallbackX;
+        *outPy = (CGFloat)fallbackY;
+        return;
+    }
+    double ovX = 0, ovY = 0;
+    int ovCnt = 0;
+    for (int y = 0; y < 64; y++) {
+        int row = y * 64;
+        for (int x = 0; x < 64; x++) {
+            if (partMask[row + x] && bodyMask[row + x]) {
+                ovX += (double)(x * 2 + 1);
+                ovY += (double)(y * 2 + 1);
+                ovCnt++;
+            }
+        }
+    }
+    if (ovCnt >= 2) {
+        *outPx = (CGFloat)(ovX / (double)ovCnt);
+        *outPy = (CGFloat)(ovY / (double)ovCnt);
+        return;
+    }
+
+    int pPts[256][2], bPts[256][2];
+    int pAll = 0, bAll = 0;
+    for (int i = 0; i < 4096; i++) {
+        if (partMask[i]) pAll++;
+        if (bodyMask[i]) bAll++;
+    }
+    if (pAll == 0 || bAll == 0) {
+        *outPx = (CGFloat)fallbackX;
+        *outPy = (CGFloat)fallbackY;
+        return;
+    }
+    int pStep = MAX(1, pAll / 180);
+    int bStep = MAX(1, bAll / 180);
+    int pLen = 0, bLen = 0, pi = 0, bi = 0;
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            int idx = y * 64 + x;
+            if (partMask[idx]) {
+                if ((pi++ % pStep) == 0 && pLen < 256) {
+                    pPts[pLen][0] = x;
+                    pPts[pLen][1] = y;
+                    pLen++;
+                }
+            }
+            if (bodyMask[idx]) {
+                if ((bi++ % bStep) == 0 && bLen < 256) {
+                    bPts[bLen][0] = x;
+                    bPts[bLen][1] = y;
+                    bLen++;
+                }
+            }
+        }
+    }
+    int minD2 = 1 << 28;
+    for (int i = 0; i < pLen; i++) {
+        for (int j = 0; j < bLen; j++) {
+            int dx = pPts[i][0] - bPts[j][0];
+            int dy = pPts[i][1] - bPts[j][1];
+            int d2 = dx * dx + dy * dy;
+            if (d2 < minD2) minD2 = d2;
+        }
+    }
+    double thresh = (sqrt((double)minD2) + 1.8);
+    double thresh2 = thresh * thresh;
+    double sX = 0, sY = 0;
+    int sCnt = 0;
+    for (int i = 0; i < pLen; i++) {
+        for (int j = 0; j < bLen; j++) {
+            int dx = pPts[i][0] - bPts[j][0];
+            int dy = pPts[i][1] - bPts[j][1];
+            if ((double)(dx * dx + dy * dy) <= thresh2) {
+                sX += (double)(pPts[i][0] + bPts[j][0]);
+                sY += (double)(pPts[i][1] + bPts[j][1]);
+                sCnt++;
+            }
+        }
+    }
+    if (sCnt > 0) {
+        *outPx = (CGFloat)(sX / (double)sCnt);
+        *outPy = (CGFloat)(sY / (double)sCnt);
+    } else {
+        *outPx = (CGFloat)fallbackX;
+        *outPy = (CGFloat)fallbackY;
+    }
 }
 
 /// Decode a web hand-drawn custom cat (`data:image/png;base64,...`, 4-part RIG_MAGIC atlas OR legacy 256x256)
-/// into a crisp bottom-aligned 48x48 RGB565 buffer (zero external crates, exact hand-drawn colors!).
-/// Includes strict size & dimension bounds checks against PNG decompression bombs.
-static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 * 48]) {
-    if (![dataUrl isKindOfClass:[NSString class]]) return NO;
-    // Security guard: reject oversized payloads before base64 decoding
-    if (dataUrl.length > 72000) return NO;
+/// into full-resolution 32-bit RGBA CoreGraphics layers with adaptive anatomical joints (zero color shift, zero tearing!).
+static HdCatSprite *decodeHdCatSprite(NSString *dataUrl, CGColorSpaceRef srgb) {
+    if (![dataUrl isKindOfClass:[NSString class]]) return nil;
+    if (dataUrl.length > 72000) return nil;
     NSRange comma = [dataUrl rangeOfString:@","];
-    if (comma.location == NSNotFound) return NO;
+    if (comma.location == NSNotFound) return nil;
     NSString *b64 = [dataUrl substringFromIndex:comma.location + 1];
     NSData *imgBytes = [[NSData alloc] initWithBase64EncodedString:b64 options:NSDataBase64DecodingIgnoreUnknownCharacters];
-    if (!imgBytes || imgBytes.length < 24 || imgBytes.length > 56000) return NO;
+    if (!imgBytes || imgBytes.length < 24 || imgBytes.length > 56000) return nil;
 
     NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:imgBytes];
     if (!rep) {
         NSImage *nsImg = [[NSImage alloc] initWithData:imgBytes];
-        if (!nsImg) return NO;
+        if (!nsImg) return nil;
         CGImageRef cgTmp = [nsImg CGImageForProposedRect:NULL context:nil hints:nil];
-        if (!cgTmp) return NO;
+        if (!cgTmp) return nil;
         rep = [[NSBitmapImageRep alloc] initWithCGImage:cgTmp];
     }
     CGImageRef cgImg = [rep CGImage];
-    if (!cgImg) return NO;
-    // Security guard: block PNG decompression bombs claiming huge dimensions
+    if (!cgImg) return nil;
     size_t imgW = CGImageGetWidth(cgImg);
     size_t imgH = CGImageGetHeight(cgImg);
-    if (imgW == 0 || imgH == 0 || imgW > 512 || imgH > 512) return NO;
+    if (imgW == 0 || imgH == 0 || imgW > 512 || imgH > 512) return nil;
 
-    // 1. Render decoded PNG into a 256x256 straight-alpha-friendly RGBA buffer
+    // Retag with sRGB so macOS Display P3 ICC color matching NEVER alters the 4 RIG_MAGIC header pixels!
+    CGImageRef rawImg = CGImageCreateCopyWithColorSpace(cgImg, srgb);
+    if (!rawImg) rawImg = CGImageRetain(cgImg);
+
     const int A = 256;
     uint8_t *atlas = (uint8_t *)calloc((size_t)A * (size_t)A * 4, 1);
-    if (!atlas) return NO;
+    if (!atlas) {
+        CGImageRelease(rawImg);
+        return nil;
+    }
 
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef ctx = CGBitmapContextCreate(
-        atlas, A, A, 8, A * 4, cs,
+        atlas, A, A, 8, A * 4, srgb,
         kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast
     );
-    CGColorSpaceRelease(cs);
     if (!ctx) {
+        CGImageRelease(rawImg);
         free(atlas);
-        return NO;
+        return nil;
     }
     CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
-    CGContextDrawImage(ctx, CGRectMake(0, 0, A, A), cgImg);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, A, A), rawImg);
     CGContextRelease(ctx);
+    CGImageRelease(rawImg);
 
-    // 2. Detect 4-pixel RIG_MAGIC header at (0..3, 0): [87,255,255], [255,94,247], [255,228,36], [87,238,82]
     static const uint8_t kMagic[4][3] = {
         {87, 255, 255},
         {255, 94, 247},
@@ -653,70 +847,234 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     BOOL isRig4 = YES;
     for (int i = 0; i < 4; i++) {
         const uint8_t *p = &atlas[i * 4];
-        if (p[3] < 220 ||
-            abs((int)p[0] - (int)kMagic[i][0]) > 8 ||
-            abs((int)p[1] - (int)kMagic[i][1]) > 8 ||
-            abs((int)p[2] - (int)kMagic[i][2]) > 8) {
+        if (p[3] < 210 ||
+            abs((int)p[0] - (int)kMagic[i][0]) > 14 ||
+            abs((int)p[1] - (int)kMagic[i][1]) > 14 ||
+            abs((int)p[2] - (int)kMagic[i][2]) > 14) {
             isRig4 = NO;
             break;
         }
     }
 
-    int srcW = A, srcH = A;
-    uint8_t *src = atlas;
-    uint8_t *comp128 = NULL;
+    HdCatSprite *spr = [[HdCatSprite alloc] init];
 
     if (isRig4) {
-        // Clear the 4 magic pixels so they never appear on the cat!
-        for (int i = 0; i < 4; i++) {
-            memset(&atlas[i * 4], 0, 4);
-        }
+        spr.isRig4 = YES;
+        for (int i = 0; i < 4; i++) memset(&atlas[i * 4], 0, 4);
 
-        // Auto-detect facing direction from Head (128,0) vs Body (0,0) centroid!
-        double bodySumX = 0, bodyCnt = 0, headSumX = 0, headCnt = 0;
-        for (int y = 0; y < 128; y++) {
-            for (int x = 0; x < 128; x++) {
-                if (atlas[(y * A + x) * 4 + 3] > 32) { bodySumX += x; bodyCnt += 1; }
-                if (atlas[(y * A + (128 + x)) * 4 + 3] > 32) { headSumX += x; headCnt += 1; }
+        // Extract 4 full-res 128x128 quadrants: body(0,0), head(128,0), tail(0,128), legs(128,128)
+        uint8_t *parts[4];
+        for (int q = 0; q < 4; q++) {
+            parts[q] = (uint8_t *)calloc(128 * 128 * 4, 1);
+        }
+        const int qxy[4][2] = { {0, 0}, {128, 0}, {0, 128}, {128, 128} };
+        for (int q = 0; q < 4; q++) {
+            int qx = qxy[q][0], qy = qxy[q][1];
+            for (int y = 0; y < 128; y++) {
+                memcpy(&parts[q][y * 128 * 4], &atlas[((qy + y) * A + qx) * 4], 128 * 4);
             }
         }
-        BOOL flipH = (bodyCnt > 0 && headCnt > 0 && (headSumX / headCnt) < (bodySumX / bodyCnt) - 4.0);
 
-        // Composite 4 layers in painter order: tail (0,128) -> legs (128,128) -> body (0,0) -> head (128,0)
-        comp128 = (uint8_t *)calloc(128 * 128 * 4, 1);
-        if (!comp128) {
-            free(atlas);
-            return NO;
-        }
-        const int quads[4][2] = { {0, 128}, {128, 128}, {0, 0}, {128, 0} };
+        // Auto-detect facing from head vs body centroid and normalize to canonical RIGHT-facing
+        uint8_t masks[4][64 * 64];
+        int cnts[4];
+        double cxs[4], cys[4];
         for (int q = 0; q < 4; q++) {
-            int qx = quads[q][0], qy = quads[q][1];
+            extractMask64(parts[q], masks[q], &cnts[q], &cxs[q], &cys[q]);
+        }
+        BOOL flipH = NO;
+        if (cnts[1] > 0 && cnts[0] > 0) {
+            if (cxs[1] < cxs[0] - 4.0) flipH = YES;
+        } else if (cnts[2] > 0 && cnts[0] > 0) {
+            if (cxs[2] > cxs[0] + 4.0) flipH = YES;
+        } else if (cnts[1] > 0 && cnts[2] > 0) {
+            if (cxs[1] < cxs[2] - 4.0) flipH = YES;
+        }
+        if (flipH) {
+            uint8_t rowBuf[128 * 4];
+            for (int q = 0; q < 4; q++) {
+                for (int y = 0; y < 128; y++) {
+                    uint8_t *row = &parts[q][y * 128 * 4];
+                    for (int x = 0; x < 128; x++) {
+                        memcpy(&rowBuf[(127 - x) * 4], &row[x * 4], 4);
+                    }
+                    memcpy(row, rowBuf, 128 * 4);
+                }
+                extractMask64(parts[q], masks[q], &cnts[q], &cxs[q], &cys[q]);
+            }
+        }
+
+        // Compute tight union bounding box across all 4 layers in 128x128 space
+        int uMinX = 128, uMaxX = -1, uMinY = 128, uMaxY = -1;
+        int lMinX = 128, lMaxX = -1, lMinY = 128, lMaxY = -1;
+        for (int q = 0; q < 4; q++) {
             for (int y = 0; y < 128; y++) {
                 for (int x = 0; x < 128; x++) {
-                    const uint8_t *sp = &atlas[((qy + y) * A + (qx + x)) * 4];
-                    uint8_t sa = sp[3];
-                    if (sa < 24) continue;
-                    int dx = flipH ? (127 - x) : x;
-                    uint8_t *dp = &comp128[(y * 128 + dx) * 4];
-                    // Alpha-over blend (premultiplied)
-                    uint32_t inv = 255 - sa;
-                    dp[0] = (uint8_t)MIN(255, (int)sp[0] + ((int)dp[0] * (int)inv) / 255);
-                    dp[1] = (uint8_t)MIN(255, (int)sp[1] + ((int)dp[1] * (int)inv) / 255);
-                    dp[2] = (uint8_t)MIN(255, (int)sp[2] + ((int)dp[2] * (int)inv) / 255);
-                    dp[3] = (uint8_t)MIN(255, (int)sa + ((int)dp[3] * (int)inv) / 255);
+                    if (parts[q][(y * 128 + x) * 4 + 3] > 20) {
+                        if (x < uMinX) uMinX = x;
+                        if (x > uMaxX) uMaxX = x;
+                        if (y < uMinY) uMinY = y;
+                        if (y > uMaxY) uMaxY = y;
+                        if (q == 3) {
+                            if (x < lMinX) lMinX = x;
+                            if (x > lMaxX) lMaxX = x;
+                            if (y < lMinY) lMinY = y;
+                            if (y > lMaxY) lMaxY = y;
+                        }
+                    }
                 }
             }
         }
-        src = comp128;
-        srcW = 128;
-        srcH = 128;
+
+        if (uMaxX < uMinX || uMaxY < uMinY) {
+            for (int q = 0; q < 4; q++) free(parts[q]);
+            free(atlas);
+            return nil;
+        }
+
+        spr.anchorX = (CGFloat)(uMinX + uMaxX + 1) * 0.5;
+        spr.anchorY = (CGFloat)(uMaxY + 1);
+        spr.unionW = (CGFloat)(uMaxX - uMinX + 1);
+        spr.unionH = (CGFloat)(uMaxY - uMinY + 1);
+        spr.bodyCx = (CGFloat)(cnts[0] > 0 ? cxs[0] : spr.anchorX);
+        spr.bodyCy = (CGFloat)(cnts[0] > 0 ? cys[0] : (uMinY + uMaxY) * 0.5);
+
+        const uint8_t *bodyMask = cnts[0] > 0 ? masks[0] : NULL;
+        CGFloat px = 64, py = 64;
+        findContactJoint64(masks[1], bodyMask, cxs[1], cys[1], &px, &py);
+        spr.headPx = px; spr.headPy = py;
+        findContactJoint64(masks[2], bodyMask, cxs[2], cys[2], &px, &py);
+        spr.tailPx = px; spr.tailPy = py;
+
+        // BFS connected-component split of legs into hind & front (never chops asymmetric legs in half!)
+        uint8_t *hindRgba = (uint8_t *)calloc(128 * 128 * 4, 1);
+        uint8_t *frontRgba = (uint8_t *)calloc(128 * 128 * 4, 1);
+        if (cnts[3] > 0 && lMaxX >= lMinX) {
+            uint8_t visited[64 * 64] = {0};
+            int compIdMap[64 * 64];
+            for (int i = 0; i < 4096; i++) compIdMap[i] = -1;
+            double compCx[64];
+            int compCount = 0;
+            int queue[4096];
+            for (int y = 0; y < 64 && compCount < 64; y++) {
+                for (int x = 0; x < 64 && compCount < 64; x++) {
+                    int start = y * 64 + x;
+                    if (!masks[3][start] || visited[start]) continue;
+                    int qh = 0, qt = 0;
+                    queue[qt++] = start;
+                    visited[start] = 1;
+                    double sx = 0;
+                    int cells = 0;
+                    int cid = compCount;
+                    while (qh < qt) {
+                        int idx = queue[qh++];
+                        int cx0 = idx % 64, cy0 = idx / 64;
+                        compIdMap[idx] = cid;
+                        sx += (double)cx0;
+                        cells++;
+                        int nbrs[4] = {
+                            cx0 > 0 ? idx - 1 : -1,
+                            cx0 + 1 < 64 ? idx + 1 : -1,
+                            cy0 > 0 ? idx - 64 : -1,
+                            cy0 + 1 < 64 ? idx + 64 : -1,
+                        };
+                        for (int k = 0; k < 4; k++) {
+                            int ni = nbrs[k];
+                            if (ni >= 0 && masks[3][ni] && !visited[ni]) {
+                                visited[ni] = 1;
+                                queue[qt++] = ni;
+                            }
+                        }
+                    }
+                    if (cells >= 2) {
+                        compCx[compCount++] = sx / (double)cells;
+                    }
+                }
+            }
+
+            if (compCount >= 2) {
+                int order[64];
+                for (int i = 0; i < compCount; i++) order[i] = i;
+                for (int i = 0; i < compCount; i++) {
+                    for (int j = i + 1; j < compCount; j++) {
+                        if (compCx[order[j]] < compCx[order[i]]) {
+                            int tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+                        }
+                    }
+                }
+                int split = compCount / 2;
+                uint8_t isHind[64] = {0};
+                for (int i = 0; i < split; i++) isHind[order[i]] = 1;
+                for (int y = 0; y < 128; y++) {
+                    int gy = y >> 1;
+                    for (int x = 0; x < 128; x++) {
+                        int cid = compIdMap[gy * 64 + (x >> 1)];
+                        if (cid < 0) continue;
+                        const uint8_t *sp = &parts[3][(y * 128 + x) * 4];
+                        if (sp[3] <= 12) continue;
+                        if (isHind[cid]) {
+                            memcpy(&hindRgba[(y * 128 + x) * 4], sp, 4);
+                        } else {
+                            memcpy(&frontRgba[(y * 128 + x) * 4], sp, 4);
+                        }
+                    }
+                }
+            } else {
+                // Single merged leg blob: split at lowest vertical ink valley in middle 30%..70%
+                int bw = lMaxX - lMinX + 1;
+                int xLo = lMinX + (bw * 3) / 10;
+                int xHi = lMinX + (bw * 7) / 10;
+                int bestX = (lMinX + lMaxX) / 2;
+                int minInk = 1 << 20;
+                for (int x = xLo; x <= xHi; x++) {
+                    int gx = MIN(63, x >> 1);
+                    int ink = 0;
+                    for (int gy = 0; gy < 64; gy++) ink += masks[3][gy * 64 + gx];
+                    if (ink < minInk) { minInk = ink; bestX = x; }
+                }
+                for (int y = 0; y < 128; y++) {
+                    for (int x = 0; x < 128; x++) {
+                        const uint8_t *sp = &parts[3][(y * 128 + x) * 4];
+                        if (sp[3] <= 12) continue;
+                        if (x <= bestX) {
+                            memcpy(&hindRgba[(y * 128 + x) * 4], sp, 4);
+                        } else {
+                            memcpy(&frontRgba[(y * 128 + x) * 4], sp, 4);
+                        }
+                    }
+                }
+            }
+        }
+
+        uint8_t hindMask[64 * 64], frontMask[64 * 64];
+        int hCnt = 0, fCnt = 0;
+        double hCx = 50, hCy = 90, fCx = 78, fCy = 90;
+        extractMask64(hindRgba, hindMask, &hCnt, &hCx, &hCy);
+        extractMask64(frontRgba, frontMask, &fCnt, &fCx, &fCy);
+        findContactJoint64(hindMask, bodyMask, hCx, lMinY < 128 ? (double)lMinY : hCy, &px, &py);
+        spr.hindPx = px; spr.hindPy = py;
+        findContactJoint64(frontMask, bodyMask, fCx, lMinY < 128 ? (double)lMinY : fCy, &px, &py);
+        spr.frontPx = px; spr.frontPy = py;
+
+        if (cnts[0] > 0) spr.bodyImg = createCGImageFromRGBA(parts[0], 128, 128, srgb);
+        if (cnts[1] > 0) spr.headImg = createCGImageFromRGBA(parts[1], 128, 128, srgb);
+        if (cnts[2] > 0) spr.tailImg = createCGImageFromRGBA(parts[2], 128, 128, srgb);
+        if (hCnt > 0) spr.hindImg = createCGImageFromRGBA(hindRgba, 128, 128, srgb);
+        if (fCnt > 0) spr.frontImg = createCGImageFromRGBA(frontRgba, 128, 128, srgb);
+
+        free(hindRgba);
+        free(frontRgba);
+        for (int q = 0; q < 4; q++) free(parts[q]);
+        free(atlas);
+        return spr;
     }
 
-    // 3. Crop tightly to opaque ink bounding box
-    int minX = srcW, maxX = -1, minY = srcH, maxY = -1;
-    for (int y = 0; y < srcH; y++) {
-        for (int x = 0; x < srcW; x++) {
-            if (src[(y * srcW + x) * 4 + 3] > 32) {
+    // Legacy single-canvas custom drawing (full 256x256 HD RGBA, tightly measured!)
+    spr.isRig4 = NO;
+    int minX = A, maxX = -1, minY = A, maxY = -1;
+    for (int y = 0; y < A; y++) {
+        for (int x = 0; x < A; x++) {
+            if (atlas[(y * A + x) * 4 + 3] > 20) {
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
                 if (y < minY) minY = y;
@@ -724,44 +1082,207 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
             }
         }
     }
-
     if (maxX < minX || maxY < minY) {
-        free(comp128);
         free(atlas);
-        return NO;
+        return nil;
     }
-
-    // 4. Aspect-fit bottom-aligned into 48x48 RGB565 (preserving every hand-drawn color!)
-    memset(outRgb565, 0, sizeof(uint16_t) * 48 * 48);
-    int bw = maxX - minX + 1;
-    int bh = maxY - minY + 1;
-    double scale = MIN(46.0 / (double)bw, 46.0 / (double)bh);
-    int dstW = MAX(1, (int)llround(bw * scale));
-    int dstH = MAX(1, (int)llround(bh * scale));
-    int offX = (48 - dstW) / 2;
-    int offY = 48 - dstH; // Bottom-aligned so paws touch the floor cleanly!
-
-    for (int dy = 0; dy < dstH; dy++) {
-        int sy = minY + (int)((double)dy / scale);
-        if (sy > maxY) sy = maxY;
-        for (int dx = 0; dx < dstW; dx++) {
-            int sx = minX + (int)((double)dx / scale);
-            if (sx > maxX) sx = maxX;
-            const uint8_t *p = &src[(sy * srcW + sx) * 4];
-            uint8_t a = p[3];
-            if (a >= 48) {
-                // Un-premultiply RGB so colors stay vivid and true!
-                uint8_t r = (a < 255) ? (uint8_t)MIN(255, ((int)p[0] * 255) / (int)a) : p[0];
-                uint8_t g = (a < 255) ? (uint8_t)MIN(255, ((int)p[1] * 255) / (int)a) : p[1];
-                uint8_t b = (a < 255) ? (uint8_t)MIN(255, ((int)p[2] * 255) / (int)a) : p[2];
-                outRgb565[(offY + dy) * 48 + (offX + dx)] = rgba_to_rgb565_nonzero(r, g, b);
-            }
-        }
-    }
-
-    free(comp128);
+    spr.anchorX = (CGFloat)(minX + maxX + 1) * 0.5;
+    spr.anchorY = (CGFloat)(maxY + 1);
+    spr.unionW = (CGFloat)(maxX - minX + 1);
+    spr.unionH = (CGFloat)(maxY - minY + 1);
+    spr.singleImg = createCGImageFromRGBA(atlas, A, A, srgb);
     free(atlas);
-    return YES;
+    return spr;
+}
+
+static void drawPartPivoted(
+    CGContextRef ctx,
+    CGImageRef img,
+    CGFloat anchorX,
+    CGFloat anchorY,
+    CGFloat px,
+    CGFloat py,
+    CGFloat angleRad,
+    CGFloat dx,
+    CGFloat dy
+) {
+    if (!img) return;
+    CGFloat plx = px - anchorX;
+    CGFloat ply = anchorY - py;
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, plx + dx, ply - dy);
+    if (fabs(angleRad) > 0.0005) {
+        CGContextRotateCTM(ctx, -angleRad);
+    }
+    CGContextTranslateCTM(ctx, -plx, -ply);
+    CGContextDrawImage(ctx, CGRectMake(-anchorX, anchorY - 128.0, 128.0, 128.0), img);
+    CGContextRestoreGState(ctx);
+}
+
+static void drawHdCatSprite(CGContextRef ctx, HdCatSprite *spr, const CatRenderStateC *cs) {
+    if (!ctx || !spr || !cs) return;
+    double tSec = (double)cs->t_ms / 1000.0;
+    double walkPh = (double)cs->walk_phase_mrad / 1000.0;
+    double growth = (double)cs->growth_permille / 1000.0;
+    double dir = (cs->facing >= 0) ? 1.0 : -1.0;
+
+    // Target visual size in 480x480 Retina space (96px at adult 1.0x -> ~62px Day 1 -> ~108px Day 58)
+    double targetBox = 96.0 * growth;
+    double maxDim = fmax(16.0, fmax((double)spr.unionW, (double)spr.unionH));
+    double S = targetBox / maxDim;
+
+    // Pose-driven continuous hierarchical skeletal animation (matches Web pixel-cat.js!)
+    uint8_t pose = cs->pose;
+    double bodyHopY = 0.0;
+    double bodySwayX = 0.0;
+    double bodyTilt = 0.0;
+    double sx = 1.0, sy = 1.0;
+    double headRot = 0.0, headDx = 0.0, headDy = 0.0;
+    double tailRot = sin(tSec * 2.6) * 0.14;
+    double hindRot = 0.0, frontRot = 0.0;
+    double spinAngle = 0.0;
+
+    switch (pose) {
+        case 1: // Walk
+        case 2: { // Zoomies
+            double fast = (pose == 2) ? 1.45 : 1.0;
+            double sw = sin(walkPh);
+            bodyHopY = -fabs(sw) * (pose == 2 ? 7.0 : 3.5);
+            bodyTilt = sw * 0.045 * fast;
+            hindRot = sw * 0.24 * fast;
+            frontRot = -sw * 0.24 * fast;
+            tailRot = sin(walkPh * 1.1) * 0.28 * fast;
+            headRot = -sw * 0.06 * fast;
+            break;
+        }
+        case 3: // Sleep
+            sx = 1.08; sy = 0.72;
+            tailRot = 0.22 + sin(tSec * 1.4) * 0.05;
+            headRot = 0.14 + sin(tSec * 1.2) * 0.03;
+            headDy = 3.0;
+            break;
+        case 4: // Purr
+            bodyHopY = -fabs(sin(tSec * 5.0)) * 2.5;
+            headRot = sin(tSec * 5.0) * 0.10;
+            tailRot = sin(tSec * 4.5) * 0.22;
+            break;
+        case 5: // Stretch
+            sx = 1.13; sy = 0.86;
+            bodyTilt = 0.08;
+            headRot = -0.10;
+            tailRot = -0.32;
+            break;
+        case 6: // Groom
+            headRot = 0.18 + sin(tSec * 7.0) * 0.11;
+            headDy = 2.0;
+            frontRot = -0.22 + sin(tSec * 7.0) * 0.08;
+            break;
+        case 7: // Loaf
+            sx = 1.05; sy = 0.85;
+            tailRot = 0.16 + sin(tSec * 1.8) * 0.05;
+            break;
+        case 8: // Yawn
+            sy = 1.0 + sin(tSec * 3.0) * 0.05;
+            headRot = -0.18;
+            break;
+        case 9: // Knead
+            bodyHopY = -fabs(sin(tSec * 6.0)) * 2.0;
+            frontRot = sin(tSec * 8.0) * 0.18;
+            headRot = sin(tSec * 4.0) * 0.06;
+            break;
+        case 10: // Scratch
+            hindRot = sin(tSec * 18.0) * 0.30;
+            headRot = 0.12 + sin(tSec * 18.0) * 0.05;
+            break;
+        case 11: // Wiggle (pounce prep)
+            bodySwayX = sin(tSec * 20.0) * 3.5;
+            sy = 0.88; sx = 1.06;
+            tailRot = sin(tSec * 20.0) * 0.30;
+            break;
+        case 12: // PoopSquat
+            bodySwayX = sin(tSec * 16.0) * 2.0;
+            sy = 0.88;
+            tailRot = -0.28;
+            break;
+        case 13: // PoopBury
+            frontRot = sin(tSec * 14.0) * 0.28;
+            bodyTilt = 0.06;
+            break;
+        case 14: // Tumble
+            bodyHopY = -10.0;
+            spinAngle = fmod(tSec * 8.0, M_PI * 2.0);
+            break;
+        case 15: // Dance
+            bodyHopY = -fabs(sin(tSec * 10.0)) * 7.0;
+            bodySwayX = sin(tSec * 5.0) * 3.0;
+            bodyTilt = sin(tSec * 10.0) * 0.10;
+            headRot = -sin(tSec * 10.0) * 0.14;
+            frontRot = sin(tSec * 10.0) * 0.26;
+            hindRot = -sin(tSec * 10.0) * 0.20;
+            tailRot = sin(tSec * 10.0) * 0.34;
+            break;
+        case 16: // Sunbathe
+            sy = -0.95; // Belly-up!
+            bodyHopY = -targetBox * 0.85;
+            hindRot = sin(tSec * 3.2) * 0.14;
+            frontRot = -sin(tSec * 3.2) * 0.14;
+            break;
+        case 17: // Fight
+            bodyHopY = -fabs(sin(tSec * 12.0)) * 6.0;
+            frontRot = -0.32 + sin(tSec * 18.0) * 0.26;
+            tailRot = -0.35;
+            break;
+        default: // Sit / idle breathing
+            sy = 1.0 + sin(tSec * 2.4) * 0.022;
+            headRot = sin(tSec * 1.7) * 0.04;
+            break;
+    }
+
+    CGFloat catX480 = (CGFloat)cs->screen_x * (CGFloat)kRetinaScale + (CGFloat)bodySwayX;
+    CGFloat catY480 = (CGFloat)cs->screen_y * (CGFloat)kRetinaScale + (CGFloat)bodyHopY;
+    CGFloat cgFloorY = (CGFloat)kSurfaceSize - catY480;
+
+    CGContextSaveGState(ctx);
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+    CGContextSetAllowsAntialiasing(ctx, true);
+    CGContextSetShouldAntialias(ctx, true);
+
+    CGContextTranslateCTM(ctx, catX480, cgFloorY);
+    if (fabs(spinAngle) > 0.001) {
+        CGFloat halfH = (CGFloat)(spr.unionH * S * 0.5);
+        CGContextTranslateCTM(ctx, 0.0, halfH);
+        CGContextRotateCTM(ctx, -spinAngle * dir);
+        CGContextTranslateCTM(ctx, 0.0, -halfH);
+    }
+    CGContextScaleCTM(ctx, (CGFloat)(dir * S * sx), (CGFloat)(S * sy));
+
+    if (spr.isRig4) {
+        if (fabs(bodyTilt) > 0.0005) {
+            CGFloat blx = spr.bodyCx - spr.anchorX;
+            CGFloat bly = spr.anchorY - spr.bodyCy;
+            CGContextTranslateCTM(ctx, blx, bly);
+            CGContextRotateCTM(ctx, -bodyTilt);
+            CGContextTranslateCTM(ctx, -blx, -bly);
+        }
+        // Painter order: tail -> hindLegs -> frontLegs -> body -> head (watertight continuous joints!)
+        drawPartPivoted(ctx, spr.tailImg, spr.anchorX, spr.anchorY, spr.tailPx, spr.tailPy, tailRot, 0, 0);
+        drawPartPivoted(ctx, spr.hindImg, spr.anchorX, spr.anchorY, spr.hindPx, spr.hindPy, hindRot, 0, 0);
+        drawPartPivoted(ctx, spr.frontImg, spr.anchorX, spr.anchorY, spr.frontPx, spr.frontPy, frontRot, 0, 0);
+        if (spr.bodyImg) {
+            CGContextDrawImage(ctx, CGRectMake(-spr.anchorX, spr.anchorY - 128.0, 128.0, 128.0), spr.bodyImg);
+        }
+        drawPartPivoted(ctx, spr.headImg, spr.anchorX, spr.anchorY, spr.headPx, spr.headPy, headRot, headDx, headDy);
+    } else if (spr.singleImg) {
+        if (fabs(bodyTilt) > 0.0005) {
+            CGFloat midY = spr.unionH * 0.5;
+            CGContextTranslateCTM(ctx, 0.0, midY);
+            CGContextRotateCTM(ctx, -bodyTilt);
+            CGContextTranslateCTM(ctx, 0.0, -midY);
+        }
+        CGContextDrawImage(ctx, CGRectMake(-spr.anchorX, spr.anchorY - 256.0, 256.0, 256.0), spr.singleImg);
+    }
+
+    CGContextRestoreGState(ctx);
 }
 
 - (void)applySpriteForCatId:(NSString *)catId rev:(NSInteger)rev dataUrl:(id)rawSprite {
@@ -771,14 +1292,22 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     self.spriteRevMap[catId] = @(rev);
 
     if ([rawSprite isKindOfClass:[NSString class]] && [(NSString *)rawSprite hasPrefix:@"data:image/"]) {
-        uint16_t pixels[48 * 48];
-        if (decodeCustomSpriteDataUrl((NSString *)rawSprite, pixels)) {
-            fprintf(stderr, "[ws] custom sprite decoded cat=%s rev=%ld\n", [catId UTF8String], (long)rev);
+        HdCatSprite *hd = decodeHdCatSprite((NSString *)rawSprite, self.srgbSpace);
+        if (hd) {
+            if (self.hdSprites.count >= 6 && !self.hdSprites[@(h)]) {
+                [self.hdSprites removeAllObjects];
+            }
+            self.hdSprites[@(h)] = hd;
+            rust_set_cat_hd_sprite(h, 1);
+            fprintf(stderr, "[ws] HD custom sprite decoded cat=%s rev=%ld mode=%s size=%.0fx%.0f\n",
+                    [catId UTF8String], (long)rev, hd.isRig4 ? "rig4" : "legacy",
+                    (double)hd.unionW, (double)hd.unionH);
             fflush(stderr);
-            rust_set_cat_sprite(h, pixels, 48 * 48);
             return;
         }
     }
+    [self.hdSprites removeObjectForKey:@(h)];
+    rust_set_cat_hd_sprite(h, 0);
     rust_set_cat_sprite(h, NULL, 0);
 }
 
@@ -848,7 +1377,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
             } else {
                 if (self.spriteRevMap[cid] != nil) {
                     [self.spriteRevMap removeObjectForKey:cid];
-                    rust_set_cat_sprite(fnv1a_hash([cid UTF8String]), NULL, 0);
+                    uint64_t ch = fnv1a_hash([cid UTF8String]);
+                    [self.hdSprites removeObjectForKey:@(ch)];
+                    rust_set_cat_hd_sprite(ch, 0);
+                    rust_set_cat_sprite(ch, NULL, 0);
                 }
             }
 
@@ -972,6 +1504,8 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     gDelegate = self;
     self.spriteRevMap = [NSMutableDictionary dictionary];
     self.pendingSpriteReqs = [NSMutableSet set];
+    self.hdSprites = [NSMutableDictionary dictionary];
+    self.srgbSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
 
     if (self.useOsLocale) {
         NSArray<NSString *> *langs = [NSLocale preferredLanguages];
@@ -980,12 +1514,12 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
         }
     }
 
-    // Allocate ONE single reusable 240x240 BGRA IOSurface (230 KB total, ZERO per-frame allocations!)
+    // Allocate ONE single reusable 480x480 Retina BGRA IOSurface (900 KB total, ZERO per-frame allocations!)
     NSDictionary *surfProps = @{
-        (__bridge NSString *)kIOSurfaceWidth: @(kPixelSize),
-        (__bridge NSString *)kIOSurfaceHeight: @(kPixelSize),
+        (__bridge NSString *)kIOSurfaceWidth: @(kSurfaceSize),
+        (__bridge NSString *)kIOSurfaceHeight: @(kSurfaceSize),
         (__bridge NSString *)kIOSurfaceBytesPerElement: @(4),
-        (__bridge NSString *)kIOSurfaceBytesPerRow: @(kPixelSize * 4),
+        (__bridge NSString *)kIOSurfaceBytesPerRow: @(kSurfaceSize * 4),
         (__bridge NSString *)kIOSurfacePixelFormat: @((uint32_t)'BGRA'),
     };
     self.pixelSurface = IOSurfaceCreate((__bridge CFDictionaryRef)surfProps);
@@ -1027,10 +1561,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     self.catView = [[CyberCatView alloc] initWithFrame:NSMakeRect(0, 0, winSize, winSize)];
     self.catView.wantsLayer = YES;
     self.catView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    // 1.0 contentsScale avoids 4x Retina GPU backing store for 240x240 pixel art!
-    self.catView.layer.contentsScale = 1.0;
-    self.catView.layer.magnificationFilter = kCAFilterNearest;
-    self.catView.layer.minificationFilter = kCAFilterNearest;
+    // Crisp 2x Retina 480x480 backing surface with smooth linear filtering for HD hand-drawn cats!
+    self.catView.layer.contentsScale = (CGFloat)kRetinaScale;
+    self.catView.layer.magnificationFilter = kCAFilterLinear;
+    self.catView.layer.minificationFilter = kCAFilterLinear;
     self.catView.layer.contentsGravity = kCAGravityResizeAspect;
     self.catView.layer.backgroundColor = [NSColor clearColor].CGColor;
     // Disable ALL implicit CoreAnimation cross-fade transitions so old CGImages are freed immediately!
@@ -1053,7 +1587,7 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     [self rebuildMenus];
 
     self.lastTick = CFAbsoluteTimeGetCurrent();
-    [self scheduleTimerMs:55];
+    [self scheduleTimerMs:33];
     [self onFrame:nil];
 
     // 25s heartbeat ping to keep WebSocket alive through home routers / NAT
@@ -1097,8 +1631,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
 
         const uint8_t *rgba = NULL;
         int32_t transparent = 1;
-        uint32_t nextIntervalMs = 55;
-        rust_tick_and_render(dt_ms, &rgba, &transparent, &nextIntervalMs);
+        uint32_t nextIntervalMs = 33;
+        CatRenderStateC cats[6];
+        size_t catsLen = 0;
+        rust_tick_and_render(dt_ms, &rgba, &transparent, &nextIntervalMs, cats, &catsLen);
         if (!rgba) return;
 
         [CATransaction begin];
@@ -1113,13 +1649,44 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
             IOSurfaceLock(self.pixelSurface, 0, NULL);
             uint8_t *dst = (uint8_t *)IOSurfaceGetBaseAddress(self.pixelSurface);
             size_t dstStride = IOSurfaceGetBytesPerRow(self.pixelSurface);
-            size_t srcStride = (size_t)kPixelSize * 4;
             if (dst) {
-                if (dstStride == srcStride) {
-                    memcpy(dst, rgba, srcStride * (size_t)kPixelSize);
-                } else {
-                    for (int y = 0; y < kPixelSize; y++) {
-                        memcpy(dst + (size_t)y * dstStride, rgba + (size_t)y * srcStride, srcStride);
+                // 1. Crisp 2x pixel-exact upscale of 240x240 core scene (atmosphere, wireframe cats, HUD, particles)
+                const uint32_t *src32 = (const uint32_t *)rgba;
+                for (int y = 0; y < kPixelSize; y++) {
+                    const uint32_t *srow = src32 + (size_t)y * (size_t)kPixelSize;
+                    uint32_t *drow0 = (uint32_t *)(dst + (size_t)(y * 2) * dstStride);
+                    uint32_t *drow1 = (uint32_t *)(dst + (size_t)(y * 2 + 1) * dstStride);
+                    for (int x = 0; x < kPixelSize; x++) {
+                        uint32_t p = srow[x];
+                        drow0[x * 2] = p;
+                        drow0[x * 2 + 1] = p;
+                        drow1[x * 2] = p;
+                        drow1[x * 2 + 1] = p;
+                    }
+                }
+
+                // 2. Composite full-res Retina 4-part skeletal HD hand-drawn cats directly into 480x480 IOSurface!
+                BOOL anyHd = NO;
+                for (size_t i = 0; i < catsLen; i++) {
+                    if (cats[i].has_hd_sprite && self.hdSprites[@(cats[i].id_hash)] != nil) {
+                        anyHd = YES;
+                        break;
+                    }
+                }
+                if (anyHd) {
+                    CGContextRef ctx = CGBitmapContextCreate(
+                        dst, (size_t)kSurfaceSize, (size_t)kSurfaceSize, 8, dstStride, self.srgbSpace,
+                        kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst
+                    );
+                    if (ctx) {
+                        for (size_t i = 0; i < catsLen; i++) {
+                            if (!cats[i].has_hd_sprite) continue;
+                            HdCatSprite *spr = self.hdSprites[@(cats[i].id_hash)];
+                            if (spr) {
+                                drawHdCatSprite(ctx, spr, &cats[i]);
+                            }
+                        }
+                        CGContextRelease(ctx);
                     }
                 }
             }
@@ -1232,6 +1799,10 @@ static BOOL decodeCustomSpriteDataUrl(NSString *dataUrl, uint16_t outRgb565[48 *
     if (self.pixelSurface) {
         CFRelease(self.pixelSurface);
         self.pixelSurface = NULL;
+    }
+    if (self.srgbSpace) {
+        CGColorSpaceRelease(self.srgbSpace);
+        self.srgbSpace = NULL;
     }
 }
 

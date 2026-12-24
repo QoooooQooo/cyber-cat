@@ -21,7 +21,10 @@ pub use audio::SoundKind;
 pub use cat::{CatColorway, CatPose, CatState, CAT_PALETTES};
 pub use gfx::{rgb565_to_rgba_premul, Canvas240, FullFrameBuffer, StripFrameBuffer, SIZE};
 pub use i18n::{Lang, StrId};
-pub use scene::{RemoteCatInfo, Theme, VisitorKind, World, CUSTOM_SPRITE_DIM, CUSTOM_SPRITE_LEN, MAX_CATS};
+pub use scene::{
+    CatRenderState, RemoteCatInfo, Theme, VisitorKind, World, CUSTOM_SPRITE_DIM, CUSTOM_SPRITE_LEN,
+    MAX_CATS,
+};
 
 /// High-saturation OLED jewel neon RGB565 palette (identical to web & ESP32 target).
 pub mod colors {

@@ -93,6 +93,35 @@ pub struct RemoteCatInfo {
     pub affection: u8,
 }
 
+/// C-ABI snapshot of a visible cat's animation state for high-DPI desktop skeletal compositing.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CatRenderState {
+    pub id_hash: u64,
+    pub screen_x: i32,
+    pub screen_y: i32,
+    pub facing: i8,
+    pub pose: u8,
+    pub walk_phase_mrad: i32,
+    pub growth_permille: i32,
+    pub t_ms: u32,
+    pub has_hd_sprite: u8,
+}
+
+impl CatRenderState {
+    pub const EMPTY: Self = Self {
+        id_hash: 0,
+        screen_x: 120,
+        screen_y: 228,
+        facing: 1,
+        pose: 0,
+        walk_phase_mrad: 0,
+        growth_permille: 640,
+        t_ms: 0,
+        has_hd_sprite: 0,
+    };
+}
+
 #[derive(Clone, Copy, Debug)]
 struct CatSlot {
     active: bool,
@@ -184,6 +213,7 @@ pub struct World {
     pub cat: CatState, // Primary local cat (always kept in sync with slots[0] when offline/solo)
     slots: [CatSlot; MAX_CATS],
     custom_sprites: [CustomSpriteSlot; MAX_CUSTOM_SPRITES],
+    external_hd_hashes: [u64; MAX_CUSTOM_SPRITES],
     pub room_connected: bool,
     pub online_devices: u8,
     pub auto_roam: bool,
@@ -222,6 +252,7 @@ impl World {
             cat: CatState::new(),
             slots,
             custom_sprites: [CustomSpriteSlot::EMPTY; MAX_CUSTOM_SPRITES],
+            external_hd_hashes: [0; MAX_CUSTOM_SPRITES],
             room_connected: false,
             online_devices: 1,
             auto_roam: true,
@@ -314,6 +345,58 @@ impl World {
             .iter()
             .find(|s| s.active && s.id_hash == id_hash)
             .map(|s| &s.pixels)
+    }
+
+    /// Mark whether `id_hash` is rendered by a high-DPI external desktop compositor
+    /// (skips low-res RGB565 body & glow halo while preserving flags, crowns, particles & HUD).
+    pub fn set_external_hd_sprite(&mut self, id_hash: u64, enabled: bool) {
+        if id_hash == 0 {
+            return;
+        }
+        if enabled {
+            if self.external_hd_hashes.contains(&id_hash) {
+                return;
+            }
+            if let Some(empty) = self.external_hd_hashes.iter_mut().find(|h| **h == 0) {
+                *empty = id_hash;
+            } else {
+                self.external_hd_hashes[0] = id_hash;
+            }
+        } else {
+            for h in &mut self.external_hd_hashes {
+                if *h == id_hash {
+                    *h = 0;
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn has_external_hd_sprite(&self, id_hash: u64) -> bool {
+        id_hash != 0 && self.external_hd_hashes.contains(&id_hash)
+    }
+
+    /// Export active cats' live pose/position/growth transforms for high-DPI desktop skeletal rendering.
+    pub fn export_render_cats(&self, out: &mut [CatRenderState; MAX_CATS]) -> usize {
+        let mut n = 0usize;
+        for slot in &self.slots {
+            if !slot.active || n >= MAX_CATS {
+                continue;
+            }
+            out[n] = CatRenderState {
+                id_hash: slot.id_hash,
+                screen_x: slot.cat.screen_x(),
+                screen_y: slot.cat.screen_y(),
+                facing: if slot.cat.facing >= 0 { 1 } else { -1 },
+                pose: slot.cat.pose as u8,
+                walk_phase_mrad: slot.cat.walk_phase_mrad,
+                growth_permille: slot.cat.growth_permille(),
+                t_ms: self.t_ms,
+                has_hd_sprite: if self.has_external_hd_sprite(slot.id_hash) { 1 } else { 0 },
+            };
+            n += 1;
+        }
+        n
     }
 
     pub fn set_local_age_days(&mut self, age_days: u32) {
@@ -1210,16 +1293,23 @@ impl World {
                 continue;
             }
             any_cat = true;
-            if let Some(spr) = self.find_custom_sprite(slot.id_hash) {
-                draw_custom_rgb565_cat(gfx, &slot.cat, spr, t_ms);
-            } else {
-                draw_wire_cat(gfx, &slot.cat, t_ms);
+            let is_hd = self.has_external_hd_sprite(slot.id_hash);
+            if !is_hd {
+                if let Some(spr) = self.find_custom_sprite(slot.id_hash) {
+                    draw_custom_rgb565_cat(gfx, &slot.cat, spr, t_ms);
+                } else {
+                    draw_wire_cat(gfx, &slot.cat, t_ms);
+                }
             }
 
             let cx = slot.cat.screen_x();
             let cy = slot.cat.screen_y();
             let g = slot.cat.growth_permille();
-            let head_top = cy - (26 * g) / 1000;
+            let head_top = if is_hd {
+                cy - (48 * g) / 1000
+            } else {
+                cy - (26 * g) / 1000
+            };
             if slot.cat.stage() >= 3 {
                 draw_pixel_crown(gfx, cx + slot.cat.facing * 4, head_top - 6);
             }
@@ -1230,6 +1320,29 @@ impl World {
                     head_top - 10
                 };
                 draw_pixel_flag(gfx, cx, flag_y, slot.cat.country);
+            }
+
+            // Crisp micro-VFX for HD custom cats (Zzz / Zoomies streaks / Tumble dizzy stars)
+            if is_hd {
+                let dir = if slot.cat.facing >= 0 { 1 } else { -1 };
+                let t = t_ms as i32;
+                if slot.cat.pose == CatPose::Sleep && (t_ms / 550) % 2 == 0 {
+                    let rise = ((t_ms / 240) % 7) as i32;
+                    let zx = cx + dir * 14;
+                    let zy = head_top - 2 - rise;
+                    gfx.line(zx, zy, zx + 3, zy, colors::LILAC);
+                    gfx.line(zx + 3, zy, zx, zy + 3, colors::LILAC);
+                    gfx.line(zx, zy + 3, zx + 3, zy + 3, colors::LILAC);
+                } else if slot.cat.pose == CatPose::Zoomies {
+                    let hw = (24 * g) / 1000;
+                    gfx.line(cx - dir * (hw + 2), cy - 16, cx - dir * (hw + 11), cy - 16, colors::AQUA);
+                    gfx.line(cx - dir * (hw + 1), cy - 8, cx - dir * (hw + 9), cy - 8, colors::PINK);
+                } else if slot.cat.pose == CatPose::Tumble {
+                    let ox = (7 * cos_i32(t * 14)) / 1000;
+                    let oy = (2 * sin_i32(t * 14)) / 1000;
+                    gfx.px(cx + ox, head_top - 3 + oy, colors::GOLD);
+                    gfx.px(cx - ox, head_top - 3 - oy, colors::AQUA);
+                }
             }
 
             // Hungry reminder: blinking mini golden pixel fish thought-bubble when satiety <= 25%!
@@ -1709,12 +1822,12 @@ fn draw_custom_rgb565_cat<C: Canvas240>(
     let dir = if cat.facing >= 0 { 1 } else { -1 };
     let t = t_ms as i32;
 
-    // Continuous 58-day physical growth scale (0.64x -> 1.12x) mapped onto ~34x34 base canvas box
+    // Continuous 58-day physical growth scale (0.64x -> 1.12x) mapped onto ~44x44 base canvas box
     let g = cat.growth_permille();
-    let mut draw_w = (36 * g) / 1000;
-    let mut draw_h = (36 * g) / 1000;
-    if draw_w < 16 { draw_w = 16; }
-    if draw_h < 16 { draw_h = 16; }
+    let mut draw_w = (44 * g) / 1000;
+    let mut draw_h = (44 * g) / 1000;
+    if draw_w < 20 { draw_w = 20; }
+    if draw_h < 20 { draw_h = 20; }
 
     let is_walk = matches!(cat.pose, CatPose::Walk | CatPose::Zoomies);
     let is_sleep = cat.pose == CatPose::Sleep;
@@ -1763,20 +1876,7 @@ fn draw_custom_rgb565_cat<C: Canvas240>(
     let base_y = cy + hop_y;
     let dim = CUSTOM_SPRITE_DIM as i32;
 
-    // Subtle leg-stride horizontal shear on bottom 30% when walking + tail/head gentle sway!
-    let leg_shear = if is_walk {
-        (sin_i32(cat.walk_phase_mrad) * 3) / 1000
-    } else {
-        0
-    };
-    let top_sway = if cat.pose == CatPose::Purr {
-        (sin_i32(t * 5) * 2) / 1000
-    } else if is_dance {
-        sway_x
-    } else {
-        0
-    };
-
+    // Clean whole-body rendering without hard horizontal row-slicing (prevents visual tearing on ESP32!)
     for dy in 0..draw_h {
         let sy = if flip_v {
             dim - 1 - ((dy * dim) / draw_h)
@@ -1784,13 +1884,6 @@ fn draw_custom_rgb565_cat<C: Canvas240>(
             (dy * dim) / draw_h
         };
         let row_off = (sy as usize) * CUSTOM_SPRITE_DIM;
-        let row_shear = if dy > (draw_h * 7) / 10 {
-            leg_shear
-        } else if dy < (draw_h * 4) / 10 {
-            top_sway
-        } else {
-            0
-        };
         let out_y = base_y - draw_h + dy;
 
         for dx in 0..draw_w {
@@ -1801,7 +1894,7 @@ fn draw_custom_rgb565_cat<C: Canvas240>(
             };
             let c565 = pixels[row_off + (sx as usize)];
             if c565 != 0 {
-                let out_x = cx - half_w + dx + sway_x + row_shear * dir;
+                let out_x = cx - half_w + dx + sway_x;
                 gfx.px(out_x, out_y, c565);
             }
         }

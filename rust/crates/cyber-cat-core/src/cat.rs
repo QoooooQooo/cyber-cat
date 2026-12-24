@@ -16,26 +16,27 @@ pub const CAT_PALETTES: [CatColorway; 5] = [
     CatColorway { main: colors::LEAF, accent: colors::AQUA, ear: colors::GOLD },
 ];
 
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatPose {
-    Sit,
-    Walk,
-    Zoomies,
-    Sleep,
-    Purr,
-    Stretch,
-    Groom,
-    Loaf,
-    Yawn,
-    Knead,
-    Scratch,
-    Wiggle,
-    PoopSquat,
-    PoopBury,
-    Tumble,
-    Dance,
-    Sunbathe,
-    Fight,
+    Sit = 0,
+    Walk = 1,
+    Zoomies = 2,
+    Sleep = 3,
+    Purr = 4,
+    Stretch = 5,
+    Groom = 6,
+    Loaf = 7,
+    Yawn = 8,
+    Knead = 9,
+    Scratch = 10,
+    Wiggle = 11,
+    PoopSquat = 12,
+    PoopBury = 13,
+    Tumble = 14,
+    Dance = 15,
+    Sunbathe = 16,
+    Fight = 17,
 }
 
 #[derive(Clone, Copy, Debug)]

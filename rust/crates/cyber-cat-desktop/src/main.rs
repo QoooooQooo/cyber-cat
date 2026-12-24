@@ -1,6 +1,6 @@
 use cyber_cat_core::{
-    audio, i18n, FullFrameBuffer, Lang, RemoteCatInfo, SoundKind, StrId, World, CUSTOM_SPRITE_LEN,
-    SIZE,
+    audio, i18n, CatRenderState, FullFrameBuffer, Lang, RemoteCatInfo, SoundKind, StrId, World,
+    CUSTOM_SPRITE_LEN, MAX_CATS, SIZE,
 };
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
@@ -563,6 +563,15 @@ pub extern "C" fn rust_set_cat_sprite(id_hash: u64, pixels_ptr: *const u16, len:
 }
 
 #[no_mangle]
+pub extern "C" fn rust_set_cat_hd_sprite(id_hash: u64, enabled: i32) {
+    APP.with(|cell| {
+        if let Some(app) = cell.borrow_mut().as_mut() {
+            app.world.set_external_hd_sprite(id_hash, enabled != 0);
+        }
+    });
+}
+
+#[no_mangle]
 pub extern "C" fn rust_room_offline() {
     APP.with(|cell| {
         if let Some(app) = cell.borrow_mut().as_mut() {
@@ -577,6 +586,8 @@ pub extern "C" fn rust_tick_and_render(
     out_rgba: *mut *const u8,
     out_transparent: *mut i32,
     out_next_interval_ms: *mut u32,
+    out_cats: *mut CatRenderState,
+    out_cats_len: *mut usize,
 ) {
     let mut roam_exit: Option<u8> = None;
     APP.with(|cell| {
@@ -596,8 +607,10 @@ pub extern "C" fn rust_tick_and_render(
             app.world.render(&mut app.fb);
             app.fb
                 .blit_bgra_with_glow(&mut app.rgba, app.world.transparent_mode);
-            // Adaptive frame pacing: 18 FPS (~55ms) during motion, 9 FPS (~110ms) when calm/sleeping!
-            let next_ms: u32 = if app.world.is_high_motion() { 55 } else { 110 };
+            // Smooth adaptive frame pacing: 30 FPS (~33ms) during motion, 12 FPS (~83ms) when calm/sleeping!
+            let next_ms: u32 = if app.world.is_high_motion() { 33 } else { 83 };
+            let mut render_cats = [CatRenderState::EMPTY; MAX_CATS];
+            let render_len = app.world.export_render_cats(&mut render_cats);
             unsafe {
                 if !out_rgba.is_null() {
                     *out_rgba = app.rgba.as_ptr();
@@ -607,6 +620,10 @@ pub extern "C" fn rust_tick_and_render(
                 }
                 if !out_next_interval_ms.is_null() {
                     *out_next_interval_ms = next_ms;
+                }
+                if !out_cats.is_null() && !out_cats_len.is_null() {
+                    std::ptr::copy_nonoverlapping(render_cats.as_ptr(), out_cats, render_len);
+                    *out_cats_len = render_len;
                 }
             }
         }
